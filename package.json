@@ -2,6 +2,7 @@
   "name": "plataforma-prats-simon",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@9.15.9",
   "engines": { "node": ">=20" },
   "scripts": {
     "dev": "pnpm -r --parallel dev",
