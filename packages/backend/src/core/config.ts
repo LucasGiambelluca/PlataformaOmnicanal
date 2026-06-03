@@ -10,4 +10,10 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   panelOrigin: process.env.PANEL_ORIGIN ?? 'http://localhost:5173',
   isProd: process.env.NODE_ENV === 'production',
+  ingestDebounceMs: Number(process.env.INGEST_DEBOUNCE_MS ?? 6000),
+  staleMs: Number(process.env.STALE_MS ?? 72 * 60 * 60 * 1000),
+  channelsSim: process.env.CHANNELS_SIM !== 'false',
+  channelsVerifySignature: process.env.CHANNELS_VERIFY_SIGNATURE === 'true',
+  metaAppSecret: process.env.META_APP_SECRET ?? '',
+  metaVerifyToken: process.env.META_VERIFY_TOKEN ?? 'dev-verify-token',
 };
