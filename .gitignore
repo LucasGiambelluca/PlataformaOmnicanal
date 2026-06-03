@@ -1,0 +1,28 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# build
+dist/
+build/
+*.tsbuildinfo
+
+# env
+.env
+.env.*
+!.env.example
+
+# visual companion (brainstorming)
+.superpowers/
+
+# PDF render / extraction artifacts (generados, no fuente)
+_brand/
+_img2/
+_manual_img/
+_manual_png/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
