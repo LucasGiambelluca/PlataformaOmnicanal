@@ -14,6 +14,7 @@ import { conversationsRoutes } from './modules/conversations/routes.js';
 import { messagesRoutes } from './modules/messages/routes.js';
 import { intakeRoutes } from './modules/intake/routes.js';
 import { stubRoutes } from './modules/stubs/routes.js';
+import { internalRoutes } from './modules/internal/routes.js';
 
 declare module 'fastify' {
   interface FastifyRequest { user: SessionUser | null }
@@ -48,5 +49,6 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(messagesRoutes);
   await app.register(intakeRoutes);
   await app.register(stubRoutes);
+  await app.register(internalRoutes);
   return app;
 }
