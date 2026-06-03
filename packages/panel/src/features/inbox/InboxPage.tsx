@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import type { Channel, Materia, Message } from '@pys/shared';
+import { api } from '../../lib/api.js';
+import { connectWs } from '../../lib/ws.js';
+import { Avatar, ChannelTag, Button, Tag } from '../../ui/components.js';
+
+interface ConvRow { id: string; displayName: string; channel: Channel; materia: Materia | null; status: string; viabilidad: string | null; assignedAgentId: string | null; lastMessageAt: string; }
+
+export function InboxPage() {
+  const qc = useQueryClient();
+  const [selected, setSelected] = useState<string | null>(null);
+  const convs = useQuery({ queryKey: ['conversations'], queryFn: () => api.get<ConvRow[]>('/conversations') });
+  const msgs = useQuery({ queryKey: ['messages', selected], enabled: !!selected, queryFn: () => api.get<Message[]>(`/conversations/${selected}/messages`) });
+
+  useEffect(() => connectWs(() => { void qc.invalidateQueries({ queryKey: ['conversations'] }); if (selected) void qc.invalidateQueries({ queryKey: ['messages', selected] }); }), [qc, selected]);
+
+  const take = useMutation({ mutationFn: (id: string) => api.post(`/conversations/${id}/take`), onSuccess: () => qc.invalidateQueries({ queryKey: ['conversations'] }) });
+  const current = convs.data?.find((c) => c.id === selected) ?? null;
+
+  return (
+    <div style={{ display: 'flex', height: '100%' }}>
+      <div style={{ width: 300, background: 'var(--cream)', borderRight: '1px solid var(--line)', overflow: 'auto' }}>
+        <div style={{ padding: '14px 16px', fontWeight: 900, color: 'var(--navy)', background: '#fff', borderBottom: '1px solid var(--line)' }}>Bandeja</div>
+        {convs.data?.map((c) => (
+          <div key={c.id} onClick={() => setSelected(c.id)} style={{ padding: '12px 16px', borderBottom: '1px solid #efeae1', display: 'flex', gap: 11, cursor: 'pointer', background: selected === c.id ? '#fff' : 'transparent', boxShadow: selected === c.id ? 'inset 3px 0 0 var(--gold)' : 'none' }}>
+            <Avatar name={c.displayName} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>{c.displayName}</div>
+              <div style={{ marginTop: 4, display: 'flex', gap: 5 }}><ChannelTag channel={c.channel} />{c.materia && <Tag>{c.materia}</Tag>}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff' }}>
+        {!current ? <div style={{ margin: 'auto', color: 'var(--muted)' }}>Elegí una conversación</div> : (
+          <>
+            <div style={{ padding: '13px 18px', borderBottom: '1px solid #ececec', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontWeight: 900, color: 'var(--navy)' }}>{current.displayName}<small style={{ display: 'block', color: 'var(--gold-ink)', fontSize: 10 }}>{current.materia ?? '—'} · viabilidad {current.viabilidad ?? '—'}</small></div>
+              {!current.assignedAgentId && <Button variant="navy" onClick={() => take.mutate(current.id)}>Tomar conversación</Button>}
+            </div>
+            <div style={{ flex: 1, padding: 18, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--cream)', overflow: 'auto' }}>
+              {msgs.data?.map((m) => (
+                <div key={m.id} style={{ maxWidth: '62%', padding: '9px 13px', borderRadius: 13, fontSize: 13, alignSelf: m.direction === 'inbound' ? 'flex-start' : 'flex-end', background: m.direction === 'inbound' ? '#f0f1f4' : m.direction === 'outbound_bot' ? '#fff' : 'var(--navy)', color: m.direction === 'outbound_agent' ? '#fff' : 'var(--ink)', border: m.direction === 'outbound_bot' ? '1px dashed var(--gold)' : 'none' }}>{m.body}</div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
