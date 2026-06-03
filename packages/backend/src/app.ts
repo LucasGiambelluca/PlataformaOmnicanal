@@ -7,6 +7,7 @@ import { config } from './core/config.js';
 import { HttpError } from './core/errors.js';
 import { loadUser } from './core/auth/middleware.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { usersRoutes } from './modules/users/routes.js';
 
 declare module 'fastify' {
   interface FastifyRequest { user: SessionUser | null }
@@ -33,5 +34,6 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.get('/health', async () => ({ ok: true }));
   await app.register(authRoutes);
+  await app.register(usersRoutes);
   return app;
 }
