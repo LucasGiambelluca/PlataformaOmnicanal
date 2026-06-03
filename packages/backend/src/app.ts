@@ -8,6 +8,8 @@ import { HttpError } from './core/errors.js';
 import { loadUser } from './core/auth/middleware.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { usersRoutes } from './modules/users/routes.js';
+import { conversationsRoutes } from './modules/conversations/routes.js';
+import { messagesRoutes } from './modules/messages/routes.js';
 
 declare module 'fastify' {
   interface FastifyRequest { user: SessionUser | null }
@@ -35,5 +37,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/health', async () => ({ ok: true }));
   await app.register(authRoutes);
   await app.register(usersRoutes);
+  await app.register(conversationsRoutes);
+  await app.register(messagesRoutes);
   return app;
 }
