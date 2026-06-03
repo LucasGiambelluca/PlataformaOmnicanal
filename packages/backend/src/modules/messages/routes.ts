@@ -1,0 +1,35 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { asc, eq } from 'drizzle-orm';
+import { db } from '../../db/client.js';
+import { messages, conversations } from '../../db/schema.js';
+import { requireCan } from '../../core/auth/middleware.js';
+import { NotFound } from '../../core/errors.js';
+import { bus } from '../../core/events.js';
+
+const convParam = z.object({ id: z.string().uuid() });
+const sendSchema = z.object({ body: z.string().min(1) });
+
+export async function messagesRoutes(app: FastifyInstance) {
+  app.get('/conversations/:id/messages', async (req) => {
+    requireCan(req, 'inbox:view');
+    const { id } = convParam.parse(req.params);
+    return db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(asc(messages.createdAt));
+  });
+
+  app.post('/conversations/:id/messages', async (req, reply) => {
+    const u = requireCan(req, 'conversation:respond');
+    const { id } = convParam.parse(req.params);
+    const { body } = sendSchema.parse(req.body);
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+    if (!conv) throw NotFound();
+    const now = new Date();
+    const [m] = await db.insert(messages).values({
+      conversationId: id, direction: 'outbound_agent', type: 'text', body,
+      status: 'sent', senderAgentId: u.id,
+    }).returning();
+    await db.update(conversations).set({ lastMessageAt: now }).where(eq(conversations.id, id));
+    bus.publish({ type: 'message:new', conversationId: id, message: m as never });
+    return reply.code(201).send(m);
+  });
+}
