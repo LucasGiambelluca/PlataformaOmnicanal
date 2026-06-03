@@ -1,0 +1,20 @@
+import { createBrowserRouter } from 'react-router-dom';
+import { AppLayout } from './AppLayout.js';
+import { LoginPage } from '../features/auth/LoginPage.js';
+import { InboxPage } from '../features/inbox/InboxPage.js';
+import { IntakePage } from '../features/intake/IntakePage.js';
+import { TeamPage } from '../features/team/TeamPage.js';
+import { StubPage } from '../features/stubs/StubPage.js';
+
+export const router: ReturnType<typeof createBrowserRouter> = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/', element: <AppLayout />, children: [
+    { index: true, element: <InboxPage /> },
+    { path: 'recepcion', element: <IntakePage /> },
+    { path: 'equipo', element: <TeamPage /> },
+    { path: 'agenda', element: <StubPage title="Agenda / Citas" /> },
+    { path: 'legalsurf', element: <StubPage title="Legal Surf" /> },
+    { path: 'llamadas', element: <StubPage title="Llamadas 72hs" /> },
+    { path: 'metricas', element: <StubPage title="Métricas" /> },
+  ] },
+]);
