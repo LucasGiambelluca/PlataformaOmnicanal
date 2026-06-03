@@ -13,7 +13,7 @@ export function IntakePage() {
   const [saved, setSaved] = useState(false);
 
   async function save() {
-    await api.post('/intake', { contactId: crypto.randomUUID(), materia, nombre, dni: dni || undefined, zona, resumen: resumen || undefined, campos: fechaHecho ? { fechaHecho } : {} });
+    await api.post('/intake', { materia, nombre, dni: dni || undefined, zona, resumen: resumen || undefined, campos: fechaHecho ? { fechaHecho } : {} });
     setSaved(true);
   }
   const card: React.CSSProperties = { background: '#fff', border: '1px solid #ececec', borderRadius: 11, padding: 18, marginBottom: 14 };
