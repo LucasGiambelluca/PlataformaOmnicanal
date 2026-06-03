@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgTable, uuid, text, boolean, timestamp, jsonb, pgEnum, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import {
   ROLES, CHANNELS, MATERIAS, CONV_STATUS, CONV_STATE, FOLLOW_UP, VIABILIDAD,
@@ -28,7 +29,7 @@ export const users = pgTable('users', {
   active: boolean('active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
-}, (t) => ({ emailIdx: uniqueIndex('users_email_idx').on(t.email) }));
+}, (t) => ({ emailIdx: uniqueIndex('users_email_idx').on(t.email).where(sql`${t.deletedAt} IS NULL`) }));
 
 export const contacts = pgTable('contacts', {
   id: uuid('id').defaultRandom().primaryKey(),

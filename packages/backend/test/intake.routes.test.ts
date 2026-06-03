@@ -20,6 +20,13 @@ afterAll(async () => { await app.close(); await redis.quit(); });
 beforeEach(async () => { await resetDb(); });
 
 describe('intake', () => {
+  it('crea ficha sin contactId creando un contacto nuevo (sin violar FK)', async () => {
+    const { sid } = await setup();
+    const res = await app.inject({ method: 'POST', url: '/intake', cookies: { pys_sid: sid },
+      payload: { materia: 'jubilaciones', nombre: 'Nuevo Cliente', telefono: '+5491150000', campos: {} } });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().contactId).toBeTruthy();
+  });
   it('crea ficha con campos jsonb variables', async () => {
     const { sid, contactId } = await setup();
     const res = await app.inject({ method: 'POST', url: '/intake', cookies: { pys_sid: sid },

@@ -3,6 +3,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
+import { ZodError } from 'zod';
 import type { SessionUser } from '@pys/shared';
 import { config } from './core/config.js';
 import { HttpError } from './core/errors.js';
@@ -33,6 +34,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message });
+    if (err instanceof ZodError) return reply.code(400).send({ error: 'Solicitud inválida', issues: err.issues });
     app.log.error(err);
     return reply.code(500).send({ error: 'Error interno' });
   });

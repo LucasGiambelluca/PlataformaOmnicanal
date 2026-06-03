@@ -41,6 +41,14 @@ describe('conversations', () => {
     expect(res.json().status).toBe('abierta_humano');
     expect(res.json().assignedAgentId).toBeTruthy();
   });
+  it('take de conversación ya asignada por otro agente = 409', async () => {
+    const agA = await login('agente', 'a@pys.com');
+    const conv = await seedConversation();
+    await app.inject({ method: 'POST', url: `/conversations/${conv.id}/take`, cookies: { pys_sid: agA } });
+    const agB = await login('agente', 'b@pys.com');
+    const res = await app.inject({ method: 'POST', url: `/conversations/${conv.id}/take`, cookies: { pys_sid: agB } });
+    expect(res.statusCode).toBe(409);
+  });
   it('reasignar ajena: agente 403', async () => {
     const agA = await login('agente', 'a@pys.com');
     const conv = await seedConversation();

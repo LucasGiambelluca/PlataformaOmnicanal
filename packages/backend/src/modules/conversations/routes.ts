@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, and, isNull } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { conversations, contacts, handoffEvents } from '../../db/schema.js';
 import { requireAuth, requireCan } from '../../core/auth/middleware.js';
-import { NotFound } from '../../core/errors.js';
+import { NotFound, Conflict } from '../../core/errors.js';
 import { bus } from '../../core/events.js';
 
 const idParam = z.object({ id: z.string().uuid() });
@@ -39,8 +39,14 @@ export async function conversationsRoutes(app: FastifyInstance) {
     const { id } = idParam.parse(req.params);
     const [c] = await db.update(conversations)
       .set({ assignedAgentId: u.id, status: 'abierta_humano' })
-      .where(eq(conversations.id, id)).returning();
-    if (!c) throw NotFound();
+      .where(and(eq(conversations.id, id), isNull(conversations.assignedAgentId)))
+      .returning();
+    if (!c) {
+      const existing = await getConv(id);
+      if (!existing) throw NotFound();
+      if (existing.assignedAgentId === u.id) return existing; // idempotent re-take by same agent
+      throw Conflict('La conversación ya está asignada a otro agente');
+    }
     await db.insert(handoffEvents).values({ conversationId: id, agentId: u.id, action: 'take' });
     bus.publish({ type: 'conversation:updated', conversation: c as never });
     return c;

@@ -4,7 +4,7 @@ import { asc, eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { messages, conversations } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
-import { NotFound } from '../../core/errors.js';
+import { NotFound, Forbidden, Conflict } from '../../core/errors.js';
 import { bus } from '../../core/events.js';
 
 const convParam = z.object({ id: z.string().uuid() });
@@ -23,6 +23,8 @@ export async function messagesRoutes(app: FastifyInstance) {
     const { body } = sendSchema.parse(req.body);
     const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
     if (!conv) throw NotFound();
+    if (conv.status === 'cerrada') throw Conflict('La conversación está cerrada');
+    if (u.role !== 'admin' && conv.assignedAgentId !== u.id) throw Forbidden('La conversación no está asignada a vos');
     const now = new Date();
     const [m] = await db.insert(messages).values({
       conversationId: id, direction: 'outbound_agent', type: 'text', body,

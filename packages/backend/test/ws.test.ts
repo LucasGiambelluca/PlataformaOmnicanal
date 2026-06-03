@@ -23,6 +23,8 @@ describe('websocket', () => {
     const [ci] = await db.insert(channelIdentities).values({ contactId: c!.id, channel: 'whatsapp', externalId: 'wa-1' }).returning();
     const [conv] = await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, channel: 'whatsapp' }).returning();
 
+    // agent must take the conversation before sending (FIX 4)
+    await app.inject({ method: 'POST', url: `/conversations/${conv!.id}/take`, cookies: { pys_sid: sid } });
     const ws = new WebSocket(`ws://${baseUrl}/ws`, { headers: { cookie: `pys_sid=${sid}` } });
     const got = new Promise<any>((resolve) => ws.on('message', (d) => resolve(JSON.parse(d.toString()))));
     await new Promise((r) => ws.on('open', r));

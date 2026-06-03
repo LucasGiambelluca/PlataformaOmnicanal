@@ -38,4 +38,8 @@ describe('auth routes', () => {
     const res = await app.inject({ method: 'GET', url: '/auth/me' });
     expect(res.statusCode).toBe(401);
   });
+  it('login con body inválido = 400 (no 500)', async () => {
+    const res = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'no-es-email' } });
+    expect(res.statusCode).toBe(400);
+  });
 });
