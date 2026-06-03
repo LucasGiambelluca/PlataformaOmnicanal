@@ -63,6 +63,7 @@ export const conversations = pgTable('conversations', {
   lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
+  lastBotStepAt: timestamp('last_bot_step_at', { withTimezone: true }),
 }, (t) => ({ lastMsgIdx: index('conv_last_msg_idx').on(t.lastMessageAt) }));
 
 export const messages = pgTable('messages', {
