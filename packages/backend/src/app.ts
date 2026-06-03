@@ -2,10 +2,12 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
 import type { SessionUser } from '@pys/shared';
 import { config } from './core/config.js';
 import { HttpError } from './core/errors.js';
 import { loadUser } from './core/auth/middleware.js';
+import { registerWs } from './core/ws.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { usersRoutes } from './modules/users/routes.js';
 import { conversationsRoutes } from './modules/conversations/routes.js';
@@ -33,6 +35,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   app.addHook('preHandler', loadUser);
+
+  await app.register(websocket);
+  await app.register(registerWs);
 
   app.get('/health', async () => ({ ok: true }));
   await app.register(authRoutes);
