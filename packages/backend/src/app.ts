@@ -1,13 +1,27 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
+import type { SessionUser } from '@pys/shared';
 import { config } from './core/config.js';
 import { HttpError } from './core/errors.js';
+import { loadUser } from './core/auth/middleware.js';
+import { authRoutes } from './modules/auth/routes.js';
+
+declare module 'fastify' {
+  interface FastifyRequest { user: SessionUser | null }
+}
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: !config.isProd });
   await app.register(cookie, { secret: config.sessionSecret });
   await app.register(cors, { origin: config.panelOrigin, credentials: true });
+  // Rate-limit deshabilitado en tests (DB/estado compartido haría flakear las suites de integración)
+  if (!config.isProd && process.env.NODE_ENV === 'test') {
+    // no rate-limit en test
+  } else {
+    await app.register(rateLimit, { max: 100, timeWindow: '1 minute' });
+  }
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message });
@@ -15,6 +29,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     return reply.code(500).send({ error: 'Error interno' });
   });
 
+  app.addHook('preHandler', loadUser);
+
   app.get('/health', async () => ({ ok: true }));
+  await app.register(authRoutes);
   return app;
 }
