@@ -1,4 +1,4 @@
-import { db, sql } from '../db/client.js';
+import { db } from '../db/client.js';
 import { conversations, messages } from '../db/schema.js';
 import { desc, eq } from 'drizzle-orm';
 
