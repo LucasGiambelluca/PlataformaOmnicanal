@@ -1,0 +1,23 @@
+{
+  "name": "plataforma-prats-simon",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --ext .ts,.tsx",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @pys/backend db:migrate",
+    "db:seed": "pnpm --filter @pys/backend db:seed",
+    "mock:stream": "pnpm --filter @pys/backend mock:stream"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "eslint": "^9.9.0",
+    "@typescript-eslint/eslint-plugin": "^8.2.0",
+    "@typescript-eslint/parser": "^8.2.0",
+    "prettier": "^3.3.3"
+  }
+}
