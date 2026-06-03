@@ -9,7 +9,7 @@ export const outboundQueue = new Queue('outbound', { connection: bullConnection 
 export const schedulerQueue = new Queue('scheduler', { connection: bullConnection });
 
 export async function scheduleFlush(convId: string): Promise<void> {
-  const jobId = `flush:${convId}`;
+  const jobId = `flush_${convId}`;
   await ingestQueue.remove(jobId).catch(() => {});
   await ingestQueue.add('flush', { convId }, { jobId, delay: config.ingestDebounceMs, removeOnComplete: true, removeOnFail: true });
 }
