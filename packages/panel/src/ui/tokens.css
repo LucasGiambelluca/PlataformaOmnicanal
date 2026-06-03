@@ -1,0 +1,9 @@
+:root {
+  --navy: #00172C; --navy-2: #06244A; --gold: #DAA376; --gold-ink: #7a5320;
+  --cream: #faf8f4; --line: #ece7df; --ink: #16243a; --muted: #6b7685;
+  --wa: #25D366; --ig: #E1306C; --ms: #0084FF; --tk: #000000;
+  --radius: 10px; --font: 'Lato', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: #fff; }
+button { font-family: inherit; cursor: pointer; }
