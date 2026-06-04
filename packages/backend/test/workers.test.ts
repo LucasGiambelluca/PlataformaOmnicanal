@@ -7,10 +7,15 @@ import { redis } from '../src/core/redis.js';
 import { outboundQueue, schedulerQueue, closeQueues } from '../src/core/queue.js';
 import { startWorkers, stopWorkers } from '../src/workers/runtime.js';
 
+async function clearDedup() {
+  const keys = await redis.keys('dedup:*');
+  if (keys.length) await redis.del(...keys);
+}
+
 let workers: Awaited<ReturnType<typeof startWorkers>>;
 beforeAll(() => { workers = startWorkers(); });
 afterAll(async () => { await stopWorkers(workers); await redis.quit(); await closeQueues(); });
-beforeEach(async () => { await resetDb(); await redis.flushdb(); });
+beforeEach(async () => { await resetDb(); await clearDedup(); });
 
 async function seedOutbound() {
   const [c] = await db.insert(contacts).values({ displayName: 'M' }).returning();

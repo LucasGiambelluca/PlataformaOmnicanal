@@ -9,10 +9,15 @@ import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
 import waFixture from './fixtures/whatsapp.json';
 
+async function clearDedup() {
+  const keys = await redis.keys('dedup:*');
+  if (keys.length) await redis.del(...keys);
+}
+
 let app: FastifyInstance;
 beforeAll(async () => { app = await buildApp(); await app.ready(); });
 afterAll(async () => { await app.close(); await redis.quit(); await closeQueues(); });
-beforeEach(async () => { await resetDb(); await redis.flushdb(); });
+beforeEach(async () => { await resetDb(); await clearDedup(); });
 
 describe('POST /webhooks/:channel', () => {
   it('crea contacto+identidad+conversación y persiste el mensaje', async () => {

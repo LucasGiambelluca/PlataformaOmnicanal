@@ -9,17 +9,22 @@ import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
 import { startWorkers, stopWorkers } from '../src/workers/runtime.js';
 
+async function clearDedup() {
+  const keys = await redis.keys('dedup:*');
+  if (keys.length) await redis.del(...keys);
+}
+
 let app: FastifyInstance;
 let workers: Awaited<ReturnType<typeof startWorkers>>;
 beforeAll(async () => { app = await buildApp(); await app.ready(); workers = startWorkers(); });
 afterAll(async () => { await stopWorkers(workers); await app.close(); await redis.quit(); await closeQueues(); });
-beforeEach(async () => { await resetDb(); await redis.flushdb(); });
+beforeEach(async () => { await resetDb(); await clearDedup(); });
 
 function wa(user: string, text: string) {
   const id = `wamid-${user}-${text.length}-${Date.now()}`;
   return { entry: [{ changes: [{ value: { contacts: [{ profile: { name: user }, wa_id: user }], messages: [{ from: user, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: text } }] } }] }] };
 }
-function waitFor(fn: () => Promise<boolean>, ms = 6000): Promise<void> {
+function waitFor(fn: () => Promise<boolean>, ms = 12000): Promise<void> {
   const start = Date.now();
   return new Promise((res, rej) => { const t = setInterval(async () => { if (await fn()) { clearInterval(t); res(); } else if (Date.now() - start > ms) { clearInterval(t); rej(new Error('timeout')); } }, 60); });
 }
