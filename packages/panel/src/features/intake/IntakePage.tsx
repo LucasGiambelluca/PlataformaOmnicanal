@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check } from 'lucide-react';
 import { MATERIAS, type Materia } from '@pys/shared';
 import { api } from '../../lib/api.js';
 import { Button } from '../../ui/components.js';
@@ -41,7 +42,7 @@ export function IntakePage() {
           <textarea aria-label="resumen" value={resumen} onChange={(e) => setResumen(e.target.value)} style={{ ...inp, minHeight: 60 }} /></label>
       </div>
       <Button variant="gold" onClick={() => void save()}>Guardar ficha</Button>
-      {saved && <span style={{ marginLeft: 12, color: 'var(--gold-ink)' }}>Ficha guardada ✓</span>}
+      {saved && <span style={{ marginLeft: 12, color: 'var(--gold-ink)', display: 'inline-flex', alignItems: 'center', gap: 5, verticalAlign: 'middle' }}><Check size={16} strokeWidth={2.2} /> Ficha guardada</span>}
     </div>
   );
 }

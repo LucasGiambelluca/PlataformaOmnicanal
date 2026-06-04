@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, Minus } from 'lucide-react';
 import { OFFICES, type User } from '@pys/shared';
 import { api } from '../../lib/api.js';
 import { Button } from '../../ui/components.js';
@@ -26,7 +27,7 @@ export function TeamPage() {
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
         <thead><tr style={{ textAlign: 'left', color: 'var(--muted)', fontSize: 12 }}><th style={{ padding: 8 }}>Nombre</th><th>Email</th><th>Teléfono</th><th>Oficina</th><th>Activo</th></tr></thead>
-        <tbody>{team.data?.map((u) => (<tr key={u.id} style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 8 }}>{u.nombre}</td><td>{u.email}</td><td>{u.phone ?? '—'}</td><td>{u.office ?? '—'}</td><td>{u.active ? '✓' : '—'}</td></tr>))}</tbody>
+        <tbody>{team.data?.map((u) => (<tr key={u.id} style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 8 }}>{u.nombre}</td><td>{u.email}</td><td>{u.phone ?? '—'}</td><td>{u.office ?? '—'}</td><td>{u.active ? <Check size={16} strokeWidth={2.2} color="#15803d" /> : <Minus size={16} color="var(--muted)" />}</td></tr>))}</tbody>
       </table>
     </div>
   );

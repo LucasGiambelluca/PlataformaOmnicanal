@@ -6,4 +6,5 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--font); color: var(--ink); background: #fff; }
-button { font-family: inherit; cursor: pointer; }
+input, textarea, select, button, h1, h2, h3, h4, table { font-family: var(--font); }
+button { cursor: pointer; }

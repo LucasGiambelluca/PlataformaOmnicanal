@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth.js';
 import { Button } from '../../ui/components.js';
+import marca from '../../assets/marca-principal.svg';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -16,7 +17,7 @@ export function LoginPage() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--navy)' }}>
       <form onSubmit={submit} style={{ background: '#fff', padding: 32, borderRadius: 14, width: 340, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ textAlign: 'center', color: 'var(--navy)', fontWeight: 900, fontSize: 20 }}>Prats & Simon <span style={{ color: 'var(--gold)', fontSize: 11, display: 'block', letterSpacing: 3 }}>ABOGADOS</span></div>
+        <img src={marca} alt="Prats & Simon Abogados" style={{ width: 220, alignSelf: 'center', marginBottom: 6 }} />
         <label style={{ fontSize: 12, fontWeight: 700 }}>Email
           <input aria-label="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inp} /></label>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Contraseña
