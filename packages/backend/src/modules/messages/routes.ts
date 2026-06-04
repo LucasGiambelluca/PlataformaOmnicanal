@@ -2,10 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { messages, conversations } from '../../db/schema.js';
+import { messages, conversations, channelIdentities } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
 import { NotFound, Forbidden, Conflict } from '../../core/errors.js';
 import { bus } from '../../core/events.js';
+import { enqueueOutbound } from '../../core/queue.js';
 
 const convParam = z.object({ id: z.string().uuid() });
 const sendSchema = z.object({ body: z.string().min(1) });
@@ -32,6 +33,10 @@ export async function messagesRoutes(app: FastifyInstance) {
     }).returning();
     await db.update(conversations).set({ lastMessageAt: now }).where(eq(conversations.id, id));
     bus.publish({ type: 'message:new', conversationId: id, message: m as never });
+    try {
+      const [ci] = await db.select().from(channelIdentities).where(eq(channelIdentities.id, conv.channelIdentityId));
+      if (ci) await enqueueOutbound({ messageId: m!.id, channel: conv.channel, externalUserId: ci.externalId, text: body });
+    } catch (err) { app.log.error(err); }
     return reply.code(201).send(m);
   });
 }

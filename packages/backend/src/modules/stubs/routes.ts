@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { desc, lt, eq, and } from 'drizzle-orm';
+import { desc, eq, and, ne } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { appointments, legalsurfOrders, conversations, contacts } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
@@ -17,12 +17,11 @@ export async function stubRoutes(app: FastifyInstance) {
 
   app.get('/leads/stale', async (req) => {
     requireCan(req, 'inbox:view');
-    const cutoff = new Date(Date.now() - 72 * 60 * 60 * 1000);
     return db.select({
       conversationId: conversations.id, nombre: contacts.displayName,
       phone: contacts.phone, lastContactAt: conversations.lastMessageAt, materia: conversations.materia,
     }).from(conversations).innerJoin(contacts, eq(contacts.id, conversations.contactId))
-      .where(and(lt(conversations.lastMessageAt, cutoff), eq(conversations.status, 'en_espera')))
+      .where(and(eq(conversations.state, 'estancada'), ne(conversations.status, 'cerrada')))
       .orderBy(conversations.lastMessageAt);
   });
 

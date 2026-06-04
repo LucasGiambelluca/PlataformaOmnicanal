@@ -10,8 +10,7 @@
     "test": "vitest run",
     "db:generate": "node -r ./scripts/esm-compat.cjs ../../node_modules/.pnpm/drizzle-kit@0.24.2/node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --env-file-if-exists=../../.env --import tsx/esm src/db/migrate.ts",
-    "db:seed": "node --env-file-if-exists=../../.env --import tsx/esm src/db/seed.ts",
-    "mock:stream": "node --env-file-if-exists=../../.env --import tsx/esm src/scripts/mock-stream.ts"
+    "db:seed": "node --env-file-if-exists=../../.env --import tsx/esm src/db/seed.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^9.4.0",
