@@ -1,0 +1,52 @@
+import { Worker } from 'bullmq';
+import { eq } from 'drizzle-orm';
+import { bullConnection } from '../core/queue.js';
+import { db } from '../db/client.js';
+import { conversations, messages } from '../db/schema.js';
+import { bus } from '../core/events.js';
+import { step } from '../engine/processor.js';
+import { getAdapter } from '../channels/registry.js';
+import type { Channel } from '@pys/shared';
+
+export interface Workers { ingest: Worker; outbound: Worker; scheduler: Worker; }
+
+export function startWorkers(): Workers {
+  const ingest = new Worker('ingest', async (job) => {
+    await step(job.data.convId as string);
+  }, { connection: bullConnection });
+
+  const outbound = new Worker('outbound', async (job) => {
+    const { messageId, channel, externalUserId, text } = job.data as { messageId: string; channel: Channel; externalUserId: string; text: string };
+    const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
+    if (!m || m.status === 'delivered' || m.status === 'read') return;
+    const res = await getAdapter(channel).send({ channel, externalUserId, text });
+    if (!res.ok) throw new Error(res.error ?? 'send failed');
+    await db.update(messages).set({ status: 'delivered', externalId: res.providerMessageId }).where(eq(messages.id, messageId));
+    const [upd] = await db.select().from(messages).where(eq(messages.id, messageId));
+    bus.publish({ type: 'message:new', conversationId: m.conversationId, message: upd as never });
+  }, { connection: bullConnection });
+
+  outbound.on('failed', async (job) => {
+    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      const { messageId } = job.data as { messageId: string };
+      await db.update(messages).set({ status: 'failed' }).where(eq(messages.id, messageId));
+      const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
+      if (m) bus.publish({ type: 'message:new', conversationId: m.conversationId, message: m as never });
+    }
+  });
+
+  const scheduler = new Worker('scheduler', async (job) => {
+    const { convId } = job.data as { convId: string };
+    const [c] = await db.select().from(conversations).where(eq(conversations.id, convId));
+    if (!c || c.status === 'cerrada' || c.state === 'estancada') return;
+    await db.update(conversations).set({ state: 'estancada' }).where(eq(conversations.id, convId));
+    const [upd] = await db.select().from(conversations).where(eq(conversations.id, convId));
+    if (upd) bus.publish({ type: 'conversation:updated', conversation: upd as never });
+  }, { connection: bullConnection });
+
+  return { ingest, outbound, scheduler };
+}
+
+export async function stopWorkers(w: Workers): Promise<void> {
+  await Promise.all([w.ingest.close(), w.outbound.close(), w.scheduler.close()]);
+}

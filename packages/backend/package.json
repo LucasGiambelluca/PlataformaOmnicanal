@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch --import tsx/esm src/main.ts",
+    "worker": "node --env-file-if-exists=../../.env --watch --import tsx/esm src/workers/main.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
