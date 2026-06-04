@@ -26,7 +26,7 @@ export function AppLayout() {
     <div style={{ display: 'flex', height: '100vh' }}>
       <aside style={{ width: 210, background: 'var(--navy)', color: '#cfd8e3', display: 'flex', flexDirection: 'column', padding: '18px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '0 18px 16px', borderBottom: '1px solid #0c2a4a' }}>
-          <img src={isotipo} alt="Prats & Simon" style={{ height: 34, width: 'auto', display: 'block' }} />
+          <img src={isotipo} alt="Prats & Simon" style={{ height: 44, width: 'auto', display: 'block' }} />
           <div><b style={{ color: '#fff', fontWeight: 900, fontSize: 15 }}>Prats &amp; Simon</b><span style={{ color: 'var(--gold)', fontSize: 9, letterSpacing: 3, display: 'block' }}>ABOGADOS</span></div>
         </div>
         <nav style={{ padding: '14px 10px', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 13, flex: 1 }}>
