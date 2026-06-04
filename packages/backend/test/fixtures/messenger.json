@@ -1,0 +1,1 @@
+{ "object": "page", "entry": [{ "id": "PAGE_ID", "messaging": [{ "sender": { "id": "msgr-user-1" }, "recipient": { "id": "PAGE_ID" }, "timestamp": 1780000000000, "message": { "mid": "mid.msgr.1", "text": "Me despidieron sin causa" } }] }] }

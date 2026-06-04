@@ -15,6 +15,20 @@
       "when": 1780517081009,
       "tag": "0001_perpetual_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1780524909790,
+      "tag": "0002_loud_thunderbolts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1780535725848,
+      "tag": "0003_petite_tombstone",
+      "breakpoints": true
     }
   ]
 }

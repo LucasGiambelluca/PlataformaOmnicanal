@@ -26,6 +26,18 @@ describe('stubs', () => {
       expect(Array.isArray(res.json())).toBe(true);
     }
   });
+  it('leads/stale lista solo conversaciones estancadas', async () => {
+    const sid = await login('agente');
+    const { contacts, channelIdentities, conversations } = await import('../src/db/schema.js');
+    const { db } = await import('../src/db/client.js');
+    const [c] = await db.insert(contacts).values({ displayName: 'Estancado', phone: '+549' }).returning();
+    const [ci] = await db.insert(channelIdentities).values({ contactId: c!.id, channel: 'whatsapp', externalId: 'wa-stale' }).returning();
+    await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, channel: 'whatsapp', state: 'estancada', status: 'en_espera' });
+    const res = await app.inject({ method: 'GET', url: '/leads/stale', cookies: { pys_sid: sid } });
+    expect(res.json()).toHaveLength(1);
+    expect(res.json()[0].nombre).toBe('Estancado');
+  });
+
   it('metrics/global: agente 403, admin 200', async () => {
     const ag = await login('agente');
     expect((await app.inject({ method: 'GET', url: '/metrics/global', cookies: { pys_sid: ag } })).statusCode).toBe(403);

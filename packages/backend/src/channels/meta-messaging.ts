@@ -1,0 +1,44 @@
+import type { Channel } from '@pys/shared';
+import type { ChannelAdapter, NormalizedInbound, OutboundMessage, SendResult, WebhookReq } from './types.js';
+import { config } from '../core/config.js';
+import { simSend } from './sim-transport.js';
+
+interface MetaMsg { sender: { id: string }; timestamp: number; message?: { mid: string; text?: string; attachments?: { type: string; payload?: { url?: string } }[] } }
+interface MetaBody { entry?: { messaging?: MetaMsg[] }[] }
+
+export function makeMetaAdapter(channel: Channel): ChannelAdapter {
+  return {
+    channel,
+    verify(query) {
+      if (query['hub.mode'] === 'subscribe' && query['hub.verify_token'] === config.metaVerifyToken) return { ok: true, challenge: query['hub.challenge'] };
+      return { ok: false };
+    },
+    parseWebhook(req: WebhookReq): NormalizedInbound[] {
+      const body = req.body as MetaBody;
+      const out: NormalizedInbound[] = [];
+      for (const entry of body.entry ?? []) {
+        for (const m of entry.messaging ?? []) {
+          if (!m.message) continue;
+          const att = m.message.attachments?.[0];
+          const type = att ? (att.type === 'image' ? 'image' : att.type === 'audio' ? 'audio' : 'file') : 'text';
+          out.push({
+            channel, externalUserId: m.sender.id, handle: null, providerMessageId: m.message.mid,
+            timestamp: m.timestamp, type, text: m.message.text ?? null, mediaUrl: att?.payload?.url ?? null,
+          });
+        }
+      }
+      return out;
+    },
+    async send(msg: OutboundMessage): Promise<SendResult> {
+      if (config.channelsSim) return simSend(msg);
+      try {
+        const res = await fetch(`https://graph.facebook.com/v20.0/me/messages?access_token=${process.env.META_PAGE_TOKEN}`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ recipient: { id: msg.externalUserId }, message: { text: msg.text } }),
+        });
+        const json = (await res.json()) as { message_id?: string };
+        return { ok: res.ok, providerMessageId: json.message_id ?? null };
+      } catch (e) { return { ok: false, providerMessageId: null, error: (e as Error).message }; }
+    },
+  };
+}

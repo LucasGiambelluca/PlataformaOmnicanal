@@ -1,0 +1,1 @@
+{ "event": "message", "data": { "user": { "open_id": "tt-user-1", "nickname": "usuario_tt" }, "message": { "id": "tt-msg-1", "create_time": 1780000000, "type": "text", "content": "Tengo una multa de tránsito" } } }

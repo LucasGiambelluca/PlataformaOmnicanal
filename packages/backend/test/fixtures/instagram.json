@@ -1,0 +1,1 @@
+{ "object": "instagram", "entry": [{ "id": "IG_ID", "messaging": [{ "sender": { "id": "ig-user-1" }, "recipient": { "id": "IG_ID" }, "timestamp": 1780000000000, "message": { "mid": "mid.ig.1", "text": "Consulta por jubilación" } }] }] }

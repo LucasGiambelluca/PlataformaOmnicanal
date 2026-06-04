@@ -1,0 +1,52 @@
+import { describe, it, expect, afterAll, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db } from '../src/db/client.js';
+import { contacts, channelIdentities, conversations, messages } from '../src/db/schema.js';
+import { resetDb } from './helpers/db.js';
+import { redis } from '../src/core/redis.js';
+import { closeQueues } from '../src/core/queue.js';
+import { step } from '../src/engine/processor.js';
+
+afterAll(async () => { await redis.quit(); await closeQueues(); });
+beforeEach(async () => { await resetDb(); });
+
+async function seedConv(state: 'nuevo' | 'calificando' = 'nuevo', inbound = 'hola') {
+  const [c] = await db.insert(contacts).values({ displayName: 'María' }).returning();
+  const [ci] = await db.insert(channelIdentities).values({ contactId: c!.id, channel: 'whatsapp', externalId: 'wa-1' }).returning();
+  const [conv] = await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, channel: 'whatsapp', status: 'bot', state }).returning();
+  await db.insert(messages).values({ conversationId: conv!.id, direction: 'inbound', type: 'text', body: inbound, status: 'received' });
+  return conv!.id;
+}
+
+describe('processor.step', () => {
+  it('en nuevo responde y avanza a calificando', async () => {
+    const id = await seedConv('nuevo', 'hola');
+    await step(id);
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+    expect(conv!.state).toBe('calificando');
+    expect(conv!.lastBotStepAt).toBeTruthy();
+    const out = await db.select().from(messages).where(eq(messages.direction, 'outbound_bot'));
+    expect(out.length).toBeGreaterThan(0);
+  });
+  it('detecta materia y marca viable', async () => {
+    const id = await seedConv('calificando', 'tuve un accidente de tránsito');
+    await step(id);
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+    expect(conv!.materia).toBe('transito');
+    expect(conv!.state).toBe('viable');
+  });
+  it('no procesa si la conversación está en manos de un humano', async () => {
+    const id = await seedConv('calificando', 'hola');
+    await db.update(conversations).set({ status: 'abierta_humano' }).where(eq(conversations.id, id));
+    await step(id);
+    const out = await db.select().from(messages).where(eq(messages.direction, 'outbound_bot'));
+    expect(out).toHaveLength(0);
+  });
+  it('lastBotStepAt = createdAt del último mensaje procesado (no wall-clock)', async () => {
+    const id = await seedConv('nuevo', 'hola');
+    const [inbound] = await db.select().from(messages).where(eq(messages.conversationId, id));
+    await step(id);
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+    expect(conv!.lastBotStepAt!.getTime()).toBe(inbound!.createdAt.getTime());
+  });
+});

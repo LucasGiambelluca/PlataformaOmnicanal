@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX IF NOT EXISTS "conv_chid_channel_idx" ON "conversations" USING btree ("channel_identity_id","channel");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "msg_conv_external_idx" ON "messages" USING btree ("conversation_id","external_id") WHERE external_id is not null;
