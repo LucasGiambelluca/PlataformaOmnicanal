@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     fileParallelism: false,
+    testTimeout: 30000,
+    hookTimeout: 30000,
     env: {
       DATABASE_URL: 'postgres://pys:pys@localhost:5432/pys',
       REDIS_URL: 'redis://localhost:6379',

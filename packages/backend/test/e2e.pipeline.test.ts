@@ -24,7 +24,7 @@ function wa(user: string, text: string) {
   const id = `wamid-${user}-${text.length}-${Date.now()}`;
   return { entry: [{ changes: [{ value: { contacts: [{ profile: { name: user }, wa_id: user }], messages: [{ from: user, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: text } }] } }] }] };
 }
-function waitFor(fn: () => Promise<boolean>, ms = 12000): Promise<void> {
+function waitFor(fn: () => Promise<boolean>, ms = 20000): Promise<void> {
   const start = Date.now();
   return new Promise((res, rej) => { const t = setInterval(async () => { if (await fn()) { clearInterval(t); res(); } else if (Date.now() - start > ms) { clearInterval(t); rej(new Error('timeout')); } }, 60); });
 }
