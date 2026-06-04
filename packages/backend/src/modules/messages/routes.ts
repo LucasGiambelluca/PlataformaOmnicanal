@@ -7,6 +7,7 @@ import { requireCan } from '../../core/auth/middleware.js';
 import { NotFound, Forbidden, Conflict } from '../../core/errors.js';
 import { bus } from '../../core/events.js';
 import { enqueueOutbound } from '../../core/queue.js';
+import { scheduleStale } from '../../engine/scheduler.js';
 
 const convParam = z.object({ id: z.string().uuid() });
 const sendSchema = z.object({ body: z.string().min(1) });
@@ -36,6 +37,7 @@ export async function messagesRoutes(app: FastifyInstance) {
     try {
       const [ci] = await db.select().from(channelIdentities).where(eq(channelIdentities.id, conv.channelIdentityId));
       if (ci) await enqueueOutbound({ messageId: m!.id, channel: conv.channel, externalUserId: ci.externalId, text: body });
+      await scheduleStale(conv.id);
     } catch (err) { app.log.error(err); }
     return reply.code(201).send(m);
   });

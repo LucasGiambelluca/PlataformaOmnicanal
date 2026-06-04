@@ -56,7 +56,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
     const u = requireCan(req, 'conversation:take');
     const { id } = idParam.parse(req.params);
     const [c] = await db.update(conversations)
-      .set({ assignedAgentId: null, status: 'en_espera' })
+      .set({ assignedAgentId: null, status: 'bot' })
       .where(eq(conversations.id, id)).returning();
     if (!c) throw NotFound();
     await db.insert(handoffEvents).values({ conversationId: id, agentId: u.id, action: 'release' });

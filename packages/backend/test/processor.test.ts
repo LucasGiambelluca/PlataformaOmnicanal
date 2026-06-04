@@ -42,4 +42,11 @@ describe('processor.step', () => {
     const out = await db.select().from(messages).where(eq(messages.direction, 'outbound_bot'));
     expect(out).toHaveLength(0);
   });
+  it('lastBotStepAt = createdAt del último mensaje procesado (no wall-clock)', async () => {
+    const id = await seedConv('nuevo', 'hola');
+    const [inbound] = await db.select().from(messages).where(eq(messages.conversationId, id));
+    await step(id);
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+    expect(conv!.lastBotStepAt!.getTime()).toBe(inbound!.createdAt.getTime());
+  });
 });

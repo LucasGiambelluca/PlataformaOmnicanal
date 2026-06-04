@@ -17,16 +17,24 @@ declare module 'fastify' { interface FastifyRequest { rawBody?: Buffer } }
 function isChannel(s: string): s is Channel { return (CHANNELS as readonly string[]).includes(s); }
 
 async function resolveConversation(inb: NormalizedInbound) {
-  let [ci] = await db.select().from(channelIdentities)
-    .where(and(eq(channelIdentities.channel, inb.channel), eq(channelIdentities.externalId, inb.externalUserId)));
+  let ci = (await db.select().from(channelIdentities)
+    .where(and(eq(channelIdentities.channel, inb.channel), eq(channelIdentities.externalId, inb.externalUserId))))[0];
   if (!ci) {
     const [c] = await db.insert(contacts).values({ displayName: inb.handle ?? inb.externalUserId }).returning();
-    [ci] = await db.insert(channelIdentities).values({ contactId: c!.id, channel: inb.channel, externalId: inb.externalUserId, handle: inb.handle }).returning();
+    ci = (await db.insert(channelIdentities).values({ contactId: c!.id, channel: inb.channel, externalId: inb.externalUserId, handle: inb.handle }).onConflictDoNothing().returning())[0];
+    if (!ci) {
+      ci = (await db.select().from(channelIdentities)
+        .where(and(eq(channelIdentities.channel, inb.channel), eq(channelIdentities.externalId, inb.externalUserId))))[0];
+    }
   }
-  let [conv] = await db.select().from(conversations)
-    .where(and(eq(conversations.channelIdentityId, ci!.id), eq(conversations.channel, inb.channel)));
+  let conv = (await db.select().from(conversations)
+    .where(and(eq(conversations.channelIdentityId, ci!.id), eq(conversations.channel, inb.channel))))[0];
   if (!conv) {
-    [conv] = await db.insert(conversations).values({ contactId: ci!.contactId, channelIdentityId: ci!.id, channel: inb.channel, status: 'bot', state: 'nuevo' }).returning();
+    conv = (await db.insert(conversations).values({ contactId: ci!.contactId, channelIdentityId: ci!.id, channel: inb.channel, status: 'bot', state: 'nuevo' }).onConflictDoNothing().returning())[0];
+    if (!conv) {
+      conv = (await db.select().from(conversations)
+        .where(and(eq(conversations.channelIdentityId, ci!.id), eq(conversations.channel, inb.channel))))[0];
+    }
   }
   return conv!;
 }
@@ -50,7 +58,7 @@ export async function webhookRoutes(app: FastifyInstance) {
     const { channel } = req.params as { channel: string };
     if (!isChannel(channel)) return reply.code(404).send({ error: 'canal inválido' });
     const adapter = getAdapter(channel);
-    if (config.channelsVerifySignature) {
+    if (config.channelsVerifySignature && channel !== 'tiktok') {
       const ok = verifyMetaSignature(req.rawBody ?? Buffer.alloc(0), req.headers['x-hub-signature-256'] as string | undefined, config.metaAppSecret);
       if (!ok) return reply.code(401).send({ error: 'firma inválida' });
     }
@@ -59,15 +67,21 @@ export async function webhookRoutes(app: FastifyInstance) {
       const dedupKey = `dedup:${inb.channel}:${inb.providerMessageId}`;
       const fresh = await redis.set(dedupKey, '1', 'EX', 86400, 'NX');
       if (fresh === null) continue;
-      const conv = await resolveConversation(inb);
-      const [m] = await db.insert(messages).values({
-        conversationId: conv.id, direction: 'inbound', type: inb.type, body: inb.text ?? '',
-        mediaUrl: inb.mediaUrl, externalId: inb.providerMessageId, status: 'received',
-      }).returning();
-      await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conv.id));
-      bus.publish({ type: 'message:new', conversationId: conv.id, message: m as never });
-      await cancelStale(conv.id);
-      if (conv.status === 'bot') await scheduleFlush(conv.id);
+      try {
+        const conv = await resolveConversation(inb);
+        const [m] = await db.insert(messages).values({
+          conversationId: conv.id, direction: 'inbound', type: inb.type, body: inb.text ?? '',
+          mediaUrl: inb.mediaUrl, externalId: inb.providerMessageId, status: 'received',
+        }).onConflictDoNothing().returning();
+        if (!m) continue;
+        await db.update(conversations).set({ lastMessageAt: new Date() }).where(eq(conversations.id, conv.id));
+        bus.publish({ type: 'message:new', conversationId: conv.id, message: m as never });
+        await cancelStale(conv.id);
+        if (conv.status === 'bot') await scheduleFlush(conv.id);
+      } catch (err) {
+        await redis.del(dedupKey).catch(() => {});
+        req.log.error(err);
+      }
     }
     return reply.code(200).send({ ok: true });
   });

@@ -36,7 +36,8 @@ export async function step(convId: string, policy: Policy = stubPolicy): Promise
 
   const decision = await policy.decide({ conversation: toDto(conv), newMessages: newMsgs.map(msgDto) });
 
-  const patch: Partial<typeof conversations.$inferInsert> = { lastBotStepAt: new Date() };
+  const highWater = newMsgs[newMsgs.length - 1]!.createdAt;
+  const patch: Partial<typeof conversations.$inferInsert> = { lastBotStepAt: highWater };
   let didReply = false;
 
   for (const a of decision.actions) {

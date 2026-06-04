@@ -36,4 +36,12 @@ describe('POST /webhooks/:channel', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toBe('42');
   });
+  it('dos webhooks concurrentes del mismo usuario nuevo = una sola conversación', async () => {
+    const p1 = app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });
+    const p2 = app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });
+    await Promise.all([p1, p2]);
+    expect(await db.select().from(conversations)).toHaveLength(1);
+    expect(await db.select().from(channelIdentities)).toHaveLength(1);
+    expect(await db.select().from(messages)).toHaveLength(1);
+  });
 });

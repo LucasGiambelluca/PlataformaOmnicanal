@@ -64,7 +64,10 @@ export const conversations = pgTable('conversations', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
   lastBotStepAt: timestamp('last_bot_step_at', { withTimezone: true }),
-}, (t) => ({ lastMsgIdx: index('conv_last_msg_idx').on(t.lastMessageAt) }));
+}, (t) => ({
+  lastMsgIdx: index('conv_last_msg_idx').on(t.lastMessageAt),
+  convChidIdx: uniqueIndex('conv_chid_channel_idx').on(t.channelIdentityId, t.channel),
+}));
 
 export const messages = pgTable('messages', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -77,7 +80,10 @@ export const messages = pgTable('messages', {
   status: msgStatusEnum('status').notNull().default('received'),
   senderAgentId: uuid('sender_agent_id').references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => ({ convIdx: index('msg_conv_created_idx').on(t.conversationId, t.createdAt) }));
+}, (t) => ({
+  convIdx: index('msg_conv_created_idx').on(t.conversationId, t.createdAt),
+  extIdx: uniqueIndex('msg_conv_external_idx').on(t.conversationId, t.externalId).where(sql`external_id is not null`),
+}));
 
 export const handoffEvents = pgTable('handoff_events', {
   id: uuid('id').defaultRandom().primaryKey(),

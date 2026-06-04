@@ -58,4 +58,13 @@ describe('conversations', () => {
       cookies: { pys_sid: agB }, payload: {} });
     expect(forbidden.statusCode).toBe(403);
   });
+  it('release devuelve la conversación al bot', async () => {
+    const sid = await login('agente');
+    const conv = await seedConversation();
+    await app.inject({ method: 'POST', url: `/conversations/${conv.id}/take`, cookies: { pys_sid: sid } });
+    const res = await app.inject({ method: 'POST', url: `/conversations/${conv.id}/release`, cookies: { pys_sid: sid } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().status).toBe('bot');
+    expect(res.json().assignedAgentId).toBeNull();
+  });
 });
