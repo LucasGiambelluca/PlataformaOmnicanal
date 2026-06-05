@@ -15,8 +15,8 @@ export function LoginPage() {
     try { await login(email, password); nav('/'); } catch { setErr('Credenciales inválidas'); }
   }
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--navy)' }}>
-      <form onSubmit={submit} style={{ background: '#fff', padding: 32, borderRadius: 14, width: 340, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--navy)', padding: 16 }}>
+      <form onSubmit={submit} style={{ background: '#fff', padding: 'clamp(22px, 6vw, 32px)', borderRadius: 14, width: '100%', maxWidth: 340, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <img src={marca} alt="Prats & Simon Abogados" style={{ width: 220, alignSelf: 'center', marginBottom: 6 }} />
         <label style={{ fontSize: 12, fontWeight: 700 }}>Email
           <input aria-label="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inp} /></label>

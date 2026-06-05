@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import type { Channel, Materia, Message } from '@pys/shared';
+import { ChevronLeft } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { connectWs } from '../../lib/ws.js';
 import { useAuth } from '../../lib/auth.js';
+import { useIsMobile } from '../../lib/useMediaQuery.js';
 import { Avatar, ChannelTag, Button, Tag } from '../../ui/components.js';
 
 interface ConvRow { id: string; displayName: string; channel: Channel; materia: Materia | null; status: string; viabilidad: string | null; assignedAgentId: string | null; lastMessageAt: string; }
@@ -27,13 +29,17 @@ export function InboxPage() {
     onSuccess: () => { setDraft(''); if (selected) void qc.invalidateQueries({ queryKey: ['messages', selected] }); },
   });
 
+  const isMobile = useIsMobile();
   const current = convs.data?.find((c) => c.id === selected) ?? null;
   const mine = !!current && current.assignedAgentId === user?.id;
   const closed = current?.status === 'cerrada';
+  const showList = !isMobile || !selected;
+  const showThread = !isMobile || !!selected;
 
   return (
     <div style={{ display: 'flex', height: '100%' }}>
-      <div style={{ width: 300, background: 'var(--cream)', borderRight: '1px solid var(--line)', overflow: 'auto' }}>
+      {showList && (
+      <div style={{ width: isMobile ? '100%' : 300, background: 'var(--cream)', borderRight: isMobile ? 'none' : '1px solid var(--line)', overflow: 'auto' }}>
         <div style={{ padding: '14px 16px', fontWeight: 900, color: 'var(--navy)', background: '#fff', borderBottom: '1px solid var(--line)' }}>Bandeja</div>
         {convs.data?.map((c) => (
           <div key={c.id} onClick={() => setSelected(c.id)} style={{ padding: '12px 16px', borderBottom: '1px solid #efeae1', display: 'flex', gap: 11, cursor: 'pointer', background: selected === c.id ? '#fff' : 'transparent', boxShadow: selected === c.id ? 'inset 3px 0 0 var(--gold)' : 'none' }}>
@@ -45,11 +51,16 @@ export function InboxPage() {
           </div>
         ))}
       </div>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff' }}>
+      )}
+      {showThread && (
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', background: '#fff' }}>
         {!current ? <div style={{ margin: 'auto', color: 'var(--muted)' }}>Elegí una conversación</div> : (
           <>
-            <div style={{ padding: '13px 18px', borderBottom: '1px solid #ececec', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 900, color: 'var(--navy)' }}>{current.displayName}<small style={{ display: 'block', color: 'var(--gold-ink)', fontSize: 10 }}>{current.materia ?? '—'} · viabilidad {current.viabilidad ?? '—'}{closed ? ' · cerrada' : ''}</small></div>
+            <div style={{ padding: '13px 18px', borderBottom: '1px solid #ececec', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                {isMobile && <button aria-label="Volver" onClick={() => setSelected(null)} style={{ background: 'transparent', border: 'none', color: 'var(--navy)', display: 'flex', padding: 2, flex: '0 0 auto' }}><ChevronLeft size={22} /></button>}
+                <div style={{ fontWeight: 900, color: 'var(--navy)', minWidth: 0 }}>{current.displayName}<small style={{ display: 'block', color: 'var(--gold-ink)', fontSize: 10 }}>{current.materia ?? '—'} · viabilidad {current.viabilidad ?? '—'}{closed ? ' · cerrada' : ''}</small></div>
+              </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 {!current.assignedAgentId && !closed && <Button variant="navy" onClick={() => take.mutate(current.id)}>Tomar conversación</Button>}
                 {mine && !closed && <Button variant="ghost" onClick={() => release.mutate(current.id)}>Soltar</Button>}
@@ -73,6 +84,7 @@ export function InboxPage() {
           </>
         )}
       </div>
+      )}
     </div>
   );
 }
