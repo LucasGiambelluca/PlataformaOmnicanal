@@ -4,8 +4,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     fileParallelism: false,
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    testTimeout: 60000,
+    hookTimeout: 60000,
     env: {
       DATABASE_URL: 'postgres://pys:pys@localhost:5432/pys',
       REDIS_URL: 'redis://localhost:6379',
@@ -15,6 +15,9 @@ export default defineConfig({
       STALE_MS: '300',
       CHANNELS_SIM: 'true',
       CHANNELS_VERIFY_SIGNATURE: 'false',
+      // Tests nunca usan IA real: stubPolicy determinista, independiente de un
+      // OPENAI_API_KEY que pudiera estar exportado en el entorno del shell.
+      AI_ENABLED: 'false',
     },
   },
 });

@@ -9,6 +9,9 @@ import { stubPolicy } from './stub-policy.js';
 import type { Policy } from './policy.js';
 import { scheduleStale } from './scheduler.js';
 
+/** Cuántos mensajes recientes ve la IA como historial del hilo. */
+const HISTORY_LIMIT = 20;
+
 function toDto(c: typeof conversations.$inferSelect): ConvDTO {
   return {
     id: c.id, contactId: c.contactId, channelIdentityId: c.channelIdentityId, channel: c.channel,
@@ -34,7 +37,12 @@ export async function step(convId: string, policy: Policy = stubPolicy): Promise
     .orderBy(asc(messages.createdAt));
   if (newMsgs.length === 0) return;
 
-  const decision = await policy.decide({ conversation: toDto(conv), newMessages: newMsgs.map(msgDto) });
+  const recent = await db.select().from(messages)
+    .where(eq(messages.conversationId, convId))
+    .orderBy(asc(messages.createdAt));
+  const history = recent.slice(-HISTORY_LIMIT).map(msgDto);
+
+  const decision = await policy.decide({ conversation: toDto(conv), newMessages: newMsgs.map(msgDto), history });
 
   const highWater = newMsgs[newMsgs.length - 1]!.createdAt;
   const patch: Partial<typeof conversations.$inferInsert> = { lastBotStepAt: highWater };

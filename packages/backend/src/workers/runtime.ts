@@ -6,13 +6,23 @@ import { conversations, messages } from '../db/schema.js';
 import { bus } from '../core/events.js';
 import { step } from '../engine/processor.js';
 import { getAdapter } from '../channels/registry.js';
+import { config } from '../core/config.js';
+import { stubPolicy } from '../engine/stub-policy.js';
+import { createAiPolicy } from '../engine/ai-policy.js';
+import { createOpenAiClient } from '../ai/openai-client.js';
+import type { Policy } from '../engine/policy.js';
 import type { Channel } from '@pys/shared';
 
 export interface Workers { ingest: Worker; outbound: Worker; scheduler: Worker; }
 
-export function startWorkers(): Workers {
+/** aiPolicy si hay credenciales/flag; si no, el stub determinista (CI, demos, sin key). */
+function selectPolicy(): Policy {
+  return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
+}
+
+export function startWorkers(policy: Policy = selectPolicy()): Workers {
   const ingest = new Worker('ingest', async (job) => {
-    await step(job.data.convId as string);
+    await step(job.data.convId as string, policy);
   }, { connection: bullConnection });
 
   const outbound = new Worker('outbound', async (job) => {

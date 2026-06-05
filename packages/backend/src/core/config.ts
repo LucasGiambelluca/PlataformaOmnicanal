@@ -16,4 +16,10 @@ export const config = {
   channelsVerifySignature: process.env.CHANNELS_VERIFY_SIGNATURE === 'true',
   metaAppSecret: process.env.META_APP_SECRET ?? '',
   metaVerifyToken: process.env.META_VERIFY_TOKEN ?? 'dev-verify-token',
+  // Motor de IA (sub-proyecto 3). Sin OPENAI_API_KEY → aiEnabled=false → stubPolicy.
+  openaiApiKey: process.env.OPENAI_API_KEY ?? '',
+  aiEnabled: process.env.AI_ENABLED ? process.env.AI_ENABLED === 'true' : Boolean(process.env.OPENAI_API_KEY),
+  aiModel: process.env.AI_MODEL ?? 'gpt-4o',
+  aiTranscribeModel: process.env.AI_TRANSCRIBE_MODEL ?? 'whisper-1',
+  aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 20000),
 };

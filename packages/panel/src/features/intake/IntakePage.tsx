@@ -20,7 +20,7 @@ export function IntakePage() {
   const card: React.CSSProperties = { background: '#fff', border: '1px solid #ececec', borderRadius: 11, padding: 18, marginBottom: 14 };
   const inp: React.CSSProperties = { border: '1px solid #d8dde4', borderRadius: 8, padding: '8px 10px', fontSize: 13, width: '100%' };
   return (
-    <div style={{ padding: 24, maxWidth: 760 }}>
+    <div style={{ padding: 'clamp(16px, 4vw, 24px)', maxWidth: 760 }}>
       <h1 style={{ color: 'var(--navy)', fontWeight: 900 }}>Nueva ficha de recepción</h1>
       <div style={card}>
         <label style={{ fontSize: 11, fontWeight: 700 }}>Nombre y apellido
