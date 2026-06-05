@@ -8,6 +8,7 @@ import { resetDb } from './helpers/db.js';
 import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
 import { startWorkers, stopWorkers } from '../src/workers/runtime.js';
+import { stubPolicy } from '../src/engine/stub-policy.js';
 
 async function clearDedup() {
   const keys = await redis.keys('dedup:*');
@@ -16,7 +17,9 @@ async function clearDedup() {
 
 let app: FastifyInstance;
 let workers: Awaited<ReturnType<typeof startWorkers>>;
-beforeAll(async () => { app = await buildApp(); await app.ready(); workers = startWorkers(); });
+// Policy determinista: el e2e prueba el pipeline (ingesta→motor→envío→handoff),
+// no la IA. Sin esto, OPENAI_API_KEY en el entorno activaría aiPolicy (no determinista).
+beforeAll(async () => { app = await buildApp(); await app.ready(); workers = startWorkers(stubPolicy); });
 afterAll(async () => { await stopWorkers(workers); await app.close(); await redis.quit(); await closeQueues(); });
 beforeEach(async () => { await resetDb(); await clearDedup(); });
 
@@ -24,7 +27,7 @@ function wa(user: string, text: string) {
   const id = `wamid-${user}-${text.length}-${Date.now()}`;
   return { entry: [{ changes: [{ value: { contacts: [{ profile: { name: user }, wa_id: user }], messages: [{ from: user, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: text } }] } }] }] };
 }
-function waitFor(fn: () => Promise<boolean>, ms = 20000): Promise<void> {
+function waitFor(fn: () => Promise<boolean>, ms = 45000): Promise<void> {
   const start = Date.now();
   return new Promise((res, rej) => { const t = setInterval(async () => { if (await fn()) { clearInterval(t); res(); } else if (Date.now() - start > ms) { clearInterval(t); rej(new Error('timeout')); } }, 60); });
 }

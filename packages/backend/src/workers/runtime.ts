@@ -20,8 +20,7 @@ function selectPolicy(): Policy {
   return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
 }
 
-export function startWorkers(): Workers {
-  const policy = selectPolicy();
+export function startWorkers(policy: Policy = selectPolicy()): Workers {
   const ingest = new Worker('ingest', async (job) => {
     await step(job.data.convId as string, policy);
   }, { connection: bullConnection });
