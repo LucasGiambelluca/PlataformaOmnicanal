@@ -6,6 +6,7 @@ import { resetDb } from './helpers/db.js';
 import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
 import { step } from '../src/engine/processor.js';
+import type { Policy, PolicyContext } from '../src/engine/policy.js';
 
 afterAll(async () => { await redis.quit(); await closeQueues(); });
 beforeEach(async () => { await resetDb(); });
@@ -41,6 +42,15 @@ describe('processor.step', () => {
     await step(id);
     const out = await db.select().from(messages).where(eq(messages.direction, 'outbound_bot'));
     expect(out).toHaveLength(0);
+  });
+  it('pasa el historial reciente (incluye outbound) a la policy', async () => {
+    const id = await seedConv('calificando', 'me chocaron');
+    await db.insert(messages).values({ conversationId: id, direction: 'outbound_bot', type: 'text', body: 'contame tu caso', status: 'sent' });
+    let captured: PolicyContext | undefined;
+    const capturing: Policy = { async decide(ctx) { captured = ctx; return { actions: [] }; } };
+    await step(id, capturing);
+    expect(captured?.history).toBeDefined();
+    expect(captured!.history!.some((m) => m.direction === 'outbound_bot')).toBe(true);
   });
   it('lastBotStepAt = createdAt del último mensaje procesado (no wall-clock)', async () => {
     const id = await seedConv('nuevo', 'hola');

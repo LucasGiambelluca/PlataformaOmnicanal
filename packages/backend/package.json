@@ -11,7 +11,8 @@
     "db:generate": "node -r ./scripts/esm-compat.cjs ../../node_modules/.pnpm/drizzle-kit@0.24.2/node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --env-file-if-exists=../../.env --import tsx/esm src/db/migrate.ts",
     "db:seed": "node --env-file-if-exists=../../.env --import tsx/esm src/db/seed.ts",
-    "sim:inbound": "node --env-file-if-exists=../../.env --import tsx/esm src/scripts/sim-inbound.ts"
+    "sim:inbound": "node --env-file-if-exists=../../.env --import tsx/esm src/scripts/sim-inbound.ts",
+    "ai:smoke": "node --env-file-if-exists=../../.env --import tsx/esm src/scripts/ai-smoke.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^9.4.0",
@@ -25,6 +26,7 @@
     "fastify": "^4.28.1",
     "ioredis": "^5.4.1",
     "nanoid": "^5.0.7",
+    "openai": "^4.67.3",
     "postgres": "^3.4.4",
     "zod": "^3.23.8"
   },

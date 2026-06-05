@@ -1,6 +1,6 @@
 import type { Conversation, Message, ConvState, Materia, Viabilidad, FollowUp } from '@pys/shared';
 
-export interface PolicyContext { conversation: Conversation; newMessages: Message[]; }
+export interface PolicyContext { conversation: Conversation; newMessages: Message[]; history?: Message[]; }
 export type Action =
   | { kind: 'reply'; text: string }
   | { kind: 'setState'; state: ConvState }
