@@ -105,8 +105,9 @@ Reusa `appointments`, `offices`, `conversations`, `users`. Agrega lo mínimo.
 - Resto sin cambios (ya tiene `conversationId`, `contactId`, `office`, `agentId`, `scheduledAt`, `googleEventId`, `createdAt`).
 
 ### Estado de conversación
-- `CONV_STATE` (en `@pys/shared`): agregar `agendada`. Reusa `agendando` para "esperando elección de slot".
-- `conversations`: agregar `bookingOffer jsonb` (null normal; cuando hay oferta activa = `{ slots: [{start, agentId, office}], offeredAt }`).
+- Reusa el estado `agendando` (ya existe, edge `viable→agendando`) para "esperando elección de slot".
+- Al confirmar la cita se setea `conversations.status = 'agendada'` (ya existe en `CONV_STATUS`, se setea directo como `handoff`/`close` — sin tocar `CONV_STATE` ni la máquina). El bot deja de auto-procesar esa conversación (igual que `abierta_humano`/`cerrada`).
+- `conversations`: agregar `bookingOffer jsonb` (null normal; cuando hay oferta activa = `{ slots: [{startISO, agentId, office}], offeredAt }`).
 
 ### Idempotencia de recordatorios
 Sin tabla extra. Jobs BullMQ con jobId determinista `rem_<ruleId>_<apptId>` (patrón `scheduleStale`). Cancelar cita → `remove(jobId)`.
@@ -138,7 +139,7 @@ El lead elige **horario, no oficina/agente** (la selección explícita de oficin
 ### Capa 3 — Processor (efectos, con `CalendarProvider` inyectado)
 - **`offerSlots`:** `availability.ts` calcula N (=`settings.slots_ofrecidos`) slots libres (free/busy × horario oficina × horizonte) entre todos los agentes con calendario, arma lista numerada con template, persiste `bookingOffer` (slots `{start, agentId, office}` + offeredAt), `setState agendando`, responde.
 - **`bookSlot`:** **re-valida** el slot contra free/busy en vivo →
-  - libre → inserta `appointment` (`pendiente`), crea evento Google con id determinista `pys-<apptId>`, al éxito pasa a `agendada` + guarda `googleEventId`, **programa los jobs de recordatorio** (uno por `automation_rule` enabled), limpia `bookingOffer`, `setState agendada`, responde confirmación con dirección/contexto.
+  - libre → inserta `appointment` (`pendiente`), crea evento Google con id determinista `pys-<apptId>`, al éxito pasa la cita a `agendada` + guarda `googleEventId`, **programa los jobs de recordatorio** (uno por `automation_rule` enabled), limpia `bookingOffer`, setea `conversations.status='agendada'`, responde confirmación con dirección/contexto.
   - ocupado (race) → "ese horario se ocupó", recalcula y vuelve a `offerSlots`.
 
 ### Auto-sanado
