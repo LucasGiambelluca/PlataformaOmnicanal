@@ -26,3 +26,6 @@ _manual_png/
 Thumbs.db
 .vscode/
 .idea/
+
+# Claude Code local settings (personal, no commitear)
+.claude/settings.local.json
