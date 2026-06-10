@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { desc, eq, and, ne } from 'drizzle-orm';
+import { desc, eq, and, ne, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { flows } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
@@ -21,8 +21,6 @@ const upsertSchema = z.object({
   nodes: z.array(nodeSchema),
   edges: z.array(edgeSchema),
   viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).optional(),
-  isActive: z.boolean().optional(),
-  isDefault: z.boolean().optional(),
 });
 
 export async function flowsRoutes(app: FastifyInstance) {
@@ -46,7 +44,7 @@ export async function flowsRoutes(app: FastifyInstance) {
     if (errs.length) throw BadRequest(`Flujo inválido: ${errs.join('; ')}`);
     const [f] = await db.insert(flows).values({
       name: body.name, trigger: body.trigger, nodes: body.nodes, edges: body.edges,
-      viewport: body.viewport, isActive: body.isActive ?? false, isDefault: body.isDefault ?? false,
+      viewport: body.viewport, isActive: false, isDefault: false,
     }).returning();
     return f;
   });
@@ -57,11 +55,15 @@ export async function flowsRoutes(app: FastifyInstance) {
     const body = upsertSchema.parse(req.body);
     const errs = validateGraph(body.nodes as never, body.edges as never);
     if (errs.length) throw BadRequest(`Flujo inválido: ${errs.join('; ')}`);
+    const [existing] = await db.select().from(flows).where(eq(flows.id, id));
+    if (!existing) throw NotFound();
+    if (existing.isActive && (existing.trigger as { channel: string }).channel !== body.trigger.channel) {
+      throw BadRequest('No se puede cambiar el canal de un flujo activo; desactivalo primero');
+    }
     const [f] = await db.update(flows).set({
       name: body.name, trigger: body.trigger, nodes: body.nodes, edges: body.edges,
       viewport: body.viewport, updatedAt: new Date(),
     }).where(eq(flows.id, id)).returning();
-    if (!f) throw NotFound();
     return f;
   });
 
@@ -71,13 +73,9 @@ export async function flowsRoutes(app: FastifyInstance) {
     const [target] = await db.select().from(flows).where(eq(flows.id, id));
     if (!target) throw NotFound();
     const ch = (target.trigger as { channel: string }).channel;
-    // Desactiva otros flujos del mismo canal, activa este.
-    const others = await db.select().from(flows).where(and(ne(flows.id, id), eq(flows.isActive, true)));
-    for (const f of others) {
-      if ((f.trigger as { channel: string }).channel === ch) {
-        await db.update(flows).set({ isActive: false }).where(eq(flows.id, f.id));
-      }
-    }
+    // Desactiva otros flujos del mismo canal en un solo UPDATE.
+    await db.update(flows).set({ isActive: false })
+      .where(and(ne(flows.id, id), eq(flows.isActive, true), sql`(trigger->>'channel') = ${ch}`))
     const [f] = await db.update(flows).set({ isActive: true }).where(eq(flows.id, id)).returning();
     return f;
   });

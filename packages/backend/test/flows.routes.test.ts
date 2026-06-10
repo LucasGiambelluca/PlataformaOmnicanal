@@ -118,4 +118,34 @@ describe('flows routes', () => {
     const res = await app.inject({ method: 'GET', url: '/flows', cookies: { pys_sid: sid } });
     expect(res.statusCode).toBe(403);
   });
+
+  it('POST /flows ignora isActive del body (solo /activate activa)', async () => {
+    const sid = await login('admin');
+    const res = await app.inject({
+      method: 'POST', url: '/flows', cookies: { pys_sid: sid },
+      payload: { ...validFlowPayload, isActive: true },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().isActive).toBe(false);
+  });
+
+  it('PUT /flows/:id rechaza cambio de canal en flujo activo', async () => {
+    const sid = await login('admin');
+    const [activeFlow] = await db.insert(flows).values({
+      name: 'Flujo Activo', trigger: { channel: 'whatsapp', type: 'channel' },
+      nodes: okNodes, edges: okEdges, isActive: true, isDefault: false,
+    }).returning();
+
+    const res = await app.inject({
+      method: 'PUT', url: `/flows/${activeFlow!.id}`, cookies: { pys_sid: sid },
+      payload: {
+        name: 'Flujo Activo',
+        trigger: { channel: 'instagram', type: 'channel' },
+        nodes: okNodes,
+        edges: okEdges,
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toContain('canal');
+  });
 });
