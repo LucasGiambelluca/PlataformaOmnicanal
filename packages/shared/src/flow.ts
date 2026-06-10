@@ -41,6 +41,7 @@ export interface MessageData { text: string }
 export interface QuestionData { text: string; varName: string }
 export interface ConditionData { varName: string; op: 'equals' | 'not_equals' | 'contains'; value: string }
 export interface SwitchData { varName: string; cases: { value: string; handle: string }[] }
+/** `patterns` son regex (case-insensitive) evaluadas contra el input del turno. */
 export interface KeywordData { groups: { handle: string; patterns: string[] }[] }
 export interface SetMateriaData { materia: Materia }
 export interface SetViabilidadData { viabilidad: Viabilidad }
