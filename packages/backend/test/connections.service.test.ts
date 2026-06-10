@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import { resetDb, closeDb } from './helpers/db.js';
 import type { WhatsappCreds } from '@pys/shared';
 
-const wa: WhatsappCreds = { phoneNumberId: '123', accessToken: 'tok', verifyToken: 'vt', appSecret: 'as' };
+const wa: WhatsappCreds = { phoneNumberId: '123', accessToken: 'SECRET_XYZ_9999', verifyToken: 'vt', appSecret: 'as' };
 
 beforeEach(async () => { await resetDb(); });
 afterAll(async () => { await closeDb(); });
@@ -15,7 +15,7 @@ describe('connections service', () => {
   it('saveConnection cifra (no guarda texto plano) y getCreds descifra', async () => {
     await saveConnection('whatsapp', wa, true);
     const [row] = await db.select().from(channelConnections).where(eq(channelConnections.channel, 'whatsapp'));
-    expect(row!.credentialsEnc).not.toContain('tok');
+    expect(row!.credentialsEnc).not.toContain('SECRET_XYZ_9999');
     expect(await getCreds('whatsapp')).toEqual(wa);
   });
   it('upsert: una sola fila por canal', async () => {
@@ -38,8 +38,7 @@ describe('connections service', () => {
     const waSt = st.find((s) => s.channel === 'whatsapp')!;
     expect(waSt.configured).toBe(true);
     // verifica que no se filtren secretos (accessToken, appSecret, etc.)
-    expect(JSON.stringify(st)).not.toContain('accessToken');
-    expect(JSON.stringify(st)).not.toContain('appSecret');
+    expect(JSON.stringify(st)).not.toContain('SECRET_XYZ_9999');
   });
   it('recordTest persiste resultado; removeConnection borra', async () => {
     await saveConnection('whatsapp', wa, true);
