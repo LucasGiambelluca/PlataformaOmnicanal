@@ -12,6 +12,11 @@ function nodeById(flow: FlowDefinition, id: string): FlowNode | undefined {
 function startNode(flow: FlowDefinition): FlowNode | undefined {
   return flow.nodes.find((n) => n.type === 'start') ?? flow.nodes[0];
 }
+/**
+ * Edge a seguir desde un nodo. Con `branch`, busca el edge con ese sourceHandle;
+ * sin branch, prefiere el edge sin handle. Un branch SIN edge conectado no es error:
+ * significa "el flujo termina acá" (en el builder, dejar un handle sin conectar es válido).
+ */
 function findNext(flow: FlowDefinition, nodeId: string, branch?: string): FlowNode | undefined {
   const edges = flow.edges.filter((e) => e.source === nodeId);
   const edge = branch != null
@@ -28,8 +33,14 @@ export async function advance(
   conversation: Conversation,
   aiClient?: AiClient,
 ): Promise<{ actions: Action[]; status: ExecutionState['status'] }> {
-  let node = state.currentNodeId ? nodeById(flow, state.currentNodeId) : startNode(flow);
-  if (!node) throw new Error('flow has no start node');
+  let node: FlowNode | undefined;
+  if (state.currentNodeId) {
+    node = nodeById(flow, state.currentNodeId);
+    if (!node) throw new Error(`node '${state.currentNodeId}' not found in flow (flow edited?)`);
+  } else {
+    node = startNode(flow);
+    if (!node) throw new Error('flow has no start node');
+  }
   let resuming = state.awaitingInput;
   const actions: Action[] = [];
   let context = { ...state.context };
