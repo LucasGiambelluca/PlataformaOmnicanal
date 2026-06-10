@@ -6,6 +6,7 @@ import { IntakePage } from '../features/intake/IntakePage.js';
 import { TeamPage } from '../features/team/TeamPage.js';
 import { StubPage } from '../features/stubs/StubPage.js';
 import { FlowBuilderPage } from '../features/flows/FlowBuilderPage.js';
+import { ConexionesPage } from '../features/connections/ConexionesPage.js';
 
 export const router: ReturnType<typeof createBrowserRouter> = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -14,6 +15,7 @@ export const router: ReturnType<typeof createBrowserRouter> = createBrowserRoute
     { path: 'recepcion', element: <IntakePage /> },
     { path: 'equipo', element: <TeamPage /> },
     { path: 'flujos', element: <FlowBuilderPage /> },
+    { path: 'conexiones', element: <ConexionesPage /> },
     { path: 'agenda', element: <StubPage title="Agenda / Citas" /> },
     { path: 'legalsurf', element: <StubPage title="Legal Surf" /> },
     { path: 'llamadas', element: <StubPage title="Llamadas 72hs" /> },
