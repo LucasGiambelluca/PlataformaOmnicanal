@@ -1,0 +1,121 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { validateGraph } from '../src/modules/flows/validate.js';
+import { buildApp } from '../src/app.js';
+import { db } from '../src/db/client.js';
+import { users, flows } from '../src/db/schema.js';
+import { hashPassword } from '../src/core/auth/password.js';
+import { resetDb } from './helpers/db.js';
+import { redis } from '../src/core/redis.js';
+
+const okNodes = [
+  { id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } },
+  { id: 'n1', type: 'message', data: { text: 'hi' }, position: { x: 0, y: 0 } },
+];
+const okEdges = [{ id: 'e', source: 'n0', target: 'n1' }];
+
+describe('validateGraph', () => {
+  it('acepta un grafo con start y edges validos', () => {
+    expect(validateGraph(okNodes as never, okEdges as never)).toEqual([]);
+  });
+  it('rechaza si no hay nodo start', () => {
+    const errs = validateGraph([{ id: 'n1', type: 'message', data: {}, position: { x: 0, y: 0 } }] as never, []);
+    expect(errs).toContain('falta nodo start');
+  });
+  it('rechaza edge que apunta a nodo inexistente', () => {
+    const errs = validateGraph(okNodes as never, [{ id: 'e', source: 'n0', target: 'zzz' }] as never);
+    expect(errs.some((e) => e.includes('zzz'))).toBe(true);
+  });
+  it('rechaza tipo de nodo desconocido', () => {
+    const errs = validateGraph([{ id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } }, { id: 'n1', type: 'foo', data: {}, position: { x: 0, y: 0 } }] as never, []);
+    expect(errs.some((e) => e.includes('foo'))).toBe(true);
+  });
+});
+
+// ── Integration tests ──────────────────────────────────────────────────────
+
+let app: FastifyInstance;
+
+async function login(role: 'admin' | 'agente', email = `${role}@pys.com`) {
+  await db.insert(users).values({ role, nombre: role, email, passwordHash: await hashPassword('x') });
+  const r = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password: 'x' } });
+  return r.cookies.find((c) => c.name === 'pys_sid')!.value;
+}
+
+const validFlowPayload = {
+  name: 'Flujo test',
+  trigger: { channel: 'whatsapp', type: 'channel' },
+  nodes: [
+    { id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } },
+    { id: 'n1', type: 'message', data: { text: 'hola' }, position: { x: 100, y: 0 } },
+  ],
+  edges: [{ id: 'e1', source: 'n0', target: 'n1' }],
+};
+
+beforeAll(async () => { app = await buildApp(); await app.ready(); });
+afterAll(async () => { await app.close(); await redis.quit(); });
+beforeEach(async () => { await resetDb(); });
+
+describe('flows routes', () => {
+  it('POST /flows como admin con grafo válido → 200, retorna flow con id', async () => {
+    const sid = await login('admin');
+    const res = await app.inject({
+      method: 'POST', url: '/flows', cookies: { pys_sid: sid },
+      payload: validFlowPayload,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.id).toBeTruthy();
+    expect(body.name).toBe('Flujo test');
+    expect(body.isActive).toBe(false);
+  });
+
+  it('POST /flows con grafo inválido (sin start) → 400', async () => {
+    const sid = await login('admin');
+    const invalidPayload = {
+      ...validFlowPayload,
+      nodes: [{ id: 'n1', type: 'message', data: { text: 'hola' }, position: { x: 0, y: 0 } }],
+      edges: [],
+    };
+    const res = await app.inject({
+      method: 'POST', url: '/flows', cookies: { pys_sid: sid },
+      payload: invalidPayload,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toContain('falta nodo start');
+  });
+
+  it('POST /flows/:id/activate → activa el flujo y desactiva otro activo del mismo canal', async () => {
+    const sid = await login('admin');
+
+    // Seed dos flujos del mismo canal, ambos activos inicialmente via insert directo
+    const [flowA] = await db.insert(flows).values({
+      name: 'Flujo A', trigger: { channel: 'whatsapp', type: 'channel' },
+      nodes: [], edges: [], isActive: true, isDefault: false,
+    }).returning();
+    const [flowB] = await db.insert(flows).values({
+      name: 'Flujo B', trigger: { channel: 'whatsapp', type: 'channel' },
+      nodes: [], edges: [], isActive: false, isDefault: false,
+    }).returning();
+
+    // Activa flowB
+    const res = await app.inject({
+      method: 'POST', url: `/flows/${flowB!.id}/activate`, cookies: { pys_sid: sid },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().isActive).toBe(true);
+
+    // flowA debe haberse desactivado
+    const allFlows = await db.select().from(flows);
+    const a = allFlows.find((f) => f.id === flowA!.id);
+    const b = allFlows.find((f) => f.id === flowB!.id);
+    expect(a!.isActive).toBe(false);
+    expect(b!.isActive).toBe(true);
+  });
+
+  it('GET /flows como agente → 403', async () => {
+    const sid = await login('agente');
+    const res = await app.inject({ method: 'GET', url: '/flows', cookies: { pys_sid: sid } });
+    expect(res.statusCode).toBe(403);
+  });
+});
