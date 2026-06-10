@@ -20,6 +20,7 @@ export default defineConfig({
       AI_ENABLED: 'false',
       // FlowPolicy off por defecto en tests; los e2e de flujo lo activan por archivo.
       FLOW_ENABLED: 'false',
+      CHANNELS_TOKEN_KEY: '0000000000000000000000000000000000000000000000000000000000000000',
     },
   },
 });

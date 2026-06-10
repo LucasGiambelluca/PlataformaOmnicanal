@@ -16,6 +16,8 @@ export const config = {
   channelsVerifySignature: process.env.CHANNELS_VERIFY_SIGNATURE === 'true',
   metaAppSecret: process.env.META_APP_SECRET ?? '',
   metaVerifyToken: process.env.META_VERIFY_TOKEN ?? 'dev-verify-token',
+  // Clave AES-256-GCM (32 bytes = 64 hex) para cifrar credenciales de canal en DB.
+  channelsTokenKey: process.env.CHANNELS_TOKEN_KEY ?? '',
   // Motor de IA (sub-proyecto 3). Sin OPENAI_API_KEY → aiEnabled=false → stubPolicy.
   openaiApiKey: process.env.OPENAI_API_KEY ?? '',
   aiEnabled: process.env.AI_ENABLED ? process.env.AI_ENABLED === 'true' : Boolean(process.env.OPENAI_API_KEY),
