@@ -1,4 +1,4 @@
-import type { Channel } from '@pys/shared';
+import type { Channel, ChannelCreds, MetaCreds } from '@pys/shared';
 import type { ChannelAdapter, NormalizedInbound, OutboundMessage, SendResult, WebhookReq } from './types.js';
 import { config } from '../core/config.js';
 import { simSend } from './sim-transport.js';
@@ -29,10 +29,11 @@ export function makeMetaAdapter(channel: Channel): ChannelAdapter {
       }
       return out;
     },
-    async send(msg: OutboundMessage): Promise<SendResult> {
-      if (config.channelsSim) return simSend(msg);
+    async send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult> {
+      if (!creds) return simSend(msg);
+      const c = creds as MetaCreds;
       try {
-        const res = await fetch(`https://graph.facebook.com/v20.0/me/messages?access_token=${process.env.META_PAGE_TOKEN}`, {
+        const res = await fetch(`https://graph.facebook.com/v20.0/me/messages?access_token=${encodeURIComponent(c.pageAccessToken)}`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ recipient: { id: msg.externalUserId }, message: { text: msg.text } }),
         });

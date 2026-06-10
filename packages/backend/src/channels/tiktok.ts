@@ -1,5 +1,5 @@
 import type { ChannelAdapter, NormalizedInbound, OutboundMessage, SendResult, WebhookReq } from './types.js';
-import type { MsgType } from '@pys/shared';
+import type { MsgType, ChannelCreds } from '@pys/shared';
 import { config } from '../core/config.js';
 import { simSend } from './sim-transport.js';
 
@@ -22,8 +22,8 @@ export const tiktokAdapter: ChannelAdapter = {
       text: m.content ?? null, mediaUrl: m.media_url ?? null,
     }];
   },
-  async send(msg: OutboundMessage): Promise<SendResult> {
-    if (config.channelsSim) return simSend(msg);
-    return { ok: false, providerMessageId: null, error: 'TikTok send no implementado (sin credenciales)' };
+  async send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult> {
+    if (!creds) return simSend(msg);
+    return { ok: false, providerMessageId: null, error: 'TikTok send no implementado (stub)' };
   },
 };
