@@ -10,7 +10,11 @@ import { templates } from '../../ai/templates.js';
  * input del turno, persiste el estado y devuelve las Actions acumuladas.
  * Cualquier error del engine degrada a handoff (la conversación pasa a humano).
  */
-export function createFlowPolicy(dataSource: FlowDataSource, aiClient?: AiClient): Policy {
+export function createFlowPolicy(
+  dataSource: FlowDataSource,
+  aiClient?: AiClient,
+  aiClientFactory?: (opts: { apiKey: string; model?: string }) => AiClient,
+): Policy {
   return {
     async decide(ctx: PolicyContext): Promise<PolicyDecision> {
       const flow = await dataSource.findActiveFlow(ctx.conversation.channel);
@@ -18,7 +22,7 @@ export function createFlowPolicy(dataSource: FlowDataSource, aiClient?: AiClient
       const state = await dataSource.getOrCreateExecution(ctx.conversation.id, flow.id);
       const input = ctx.newMessages.map((m) => m.body).join(' ');
       try {
-        const { actions } = await advance(flow, state, input, ctx.conversation, aiClient);
+        const { actions } = await advance(flow, state, input, ctx.conversation, aiClient, aiClientFactory);
         await dataSource.saveExecution(ctx.conversation.id, state);
         return { actions };
       } catch (e) {

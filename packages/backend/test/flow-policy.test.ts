@@ -39,4 +39,31 @@ describe('FlowPolicy', () => {
     const st = await ds.getOrCreateExecution('c1', 'f1');
     expect(st.status).toBe('error');
   });
+
+  it('inyecta aiClientFactory y el orquestador rutea', async () => {
+    const orchFlow: FlowDefinition = {
+      id: 'f2', name: 'orq', trigger: { channel: 'whatsapp', type: 'channel' as const },
+      isActive: true, isDefault: true, version: 1,
+      nodes: [
+        { id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } },
+        { id: 'orq', type: 'aiOrchestrator', data: { apiKey: 'sk', systemPrompt: 's', intents: [{ handle: 'a', description: 'x' }, { handle: 'b', description: 'y' }] }, position: { x: 0, y: 0 } },
+        { id: 'ma', type: 'message', data: { text: 'rama A' }, position: { x: 0, y: 0 } },
+        { id: 'mb', type: 'message', data: { text: 'rama B' }, position: { x: 0, y: 0 } },
+      ],
+      edges: [
+        { id: 'e0', source: 'n0', target: 'orq' },
+        { id: 'e1', source: 'orq', target: 'ma', sourceHandle: 'a' },
+        { id: 'e2', source: 'orq', target: 'mb', sourceHandle: 'b' },
+      ],
+    };
+    const fakeClient = {
+      classify: async () => { throw new Error(); },
+      transcribe: async () => '',
+      describeImage: async () => '',
+      chooseOne: async () => 'b',
+    };
+    const policy = createFlowPolicy(new InMemoryFlowDataSource([orchFlow]), undefined, () => fakeClient);
+    const d = await policy.decide({ conversation: { id: 'c9', channel: 'whatsapp', state: 'nuevo' } as never, newMessages: [msg('hola')] });
+    expect(d.actions).toContainEqual({ kind: 'reply', text: 'rama B' });
+  });
 });

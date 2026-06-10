@@ -9,7 +9,7 @@ import { getAdapter } from '../channels/registry.js';
 import { config } from '../core/config.js';
 import { stubPolicy } from '../engine/stub-policy.js';
 import { createAiPolicy } from '../engine/ai-policy.js';
-import { createOpenAiClient } from '../ai/openai-client.js';
+import { createOpenAiClient, createOpenAiClientWith } from '../ai/openai-client.js';
 import { createFlowPolicy } from '../engine/flow/flow-policy.js';
 import { DrizzleFlowDataSource } from '../engine/flow/drizzle-data-source.js';
 import { registerExecutors } from '../engine/flow/bootstrap.js';
@@ -23,7 +23,7 @@ function selectPolicy(): Policy {
   if (config.flowEnabled) {
     registerExecutors();
     const aiClient = config.aiEnabled ? createOpenAiClient() : undefined;
-    return createFlowPolicy(new DrizzleFlowDataSource(), aiClient);
+    return createFlowPolicy(new DrizzleFlowDataSource(), aiClient, createOpenAiClientWith);
   }
   return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
 }

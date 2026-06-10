@@ -32,6 +32,7 @@ export async function advance(
   input: string,
   conversation: Conversation,
   aiClient?: AiClient,
+  aiClientFactory?: (opts: { apiKey: string; model?: string }) => AiClient,
 ): Promise<{ actions: Action[]; status: ExecutionState['status'] }> {
   let node: FlowNode | undefined;
   if (state.currentNodeId) {
@@ -46,7 +47,7 @@ export async function advance(
   let context = { ...state.context };
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const res = await getExecutor(node.type).run(node, { context, input, conversation, aiClient, resuming });
+    const res = await getExecutor(node.type).run(node, { context, input, conversation, aiClient, aiClientFactory, resuming });
     if (res.actions) actions.push(...res.actions);
     if (res.context) context = { ...context, ...res.context };
     resuming = false;
