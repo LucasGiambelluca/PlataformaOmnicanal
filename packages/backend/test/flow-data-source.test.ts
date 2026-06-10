@@ -8,10 +8,14 @@ const flow: FlowDefinition = {
 };
 
 describe('InMemoryFlowDataSource', () => {
-  it('encuentra el flujo activo por canal', async () => {
+  it('encuentra el flujo activo por canal y cae al default global', async () => {
     const ds = new InMemoryFlowDataSource([flow]);
     expect((await ds.findActiveFlow('whatsapp'))?.id).toBe('f1');
-    expect(await ds.findActiveFlow('instagram')).toBe(null);
+    // default es fallback global: sirve para canales sin flujo propio
+    expect((await ds.findActiveFlow('instagram'))?.id).toBe('f1');
+    // sin default ni flujo del canal → null
+    const noDefault = new InMemoryFlowDataSource([{ ...flow, isDefault: false, trigger: { channel: 'whatsapp', type: 'channel' as const } }]);
+    expect(await noDefault.findActiveFlow('instagram')).toBe(null);
   });
   it('crea y reusa la ejecucion por conversacion', async () => {
     const ds = new InMemoryFlowDataSource([flow]);
