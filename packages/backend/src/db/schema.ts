@@ -164,3 +164,15 @@ export const flowExecutions = pgTable('flow_executions', {
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ convIdx: index('flowexec_conv_idx').on(t.conversationId) }));
+
+export const channelConnections = pgTable('channel_connections', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  channel: channelEnum('channel').notNull(),
+  credentialsEnc: text('credentials_enc').notNull(),
+  isActive: boolean('is_active').notNull().default(false),
+  lastTestAt: timestamp('last_test_at', { withTimezone: true }),
+  lastTestOk: boolean('last_test_ok'),
+  lastTestError: text('last_test_error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ channelIdx: uniqueIndex('chconn_channel_idx').on(t.channel) }));

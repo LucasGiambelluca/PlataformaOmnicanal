@@ -36,6 +36,13 @@
       "when": 1781094512211,
       "tag": "0004_freezing_nocturne",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1781123193123,
+      "tag": "0005_faulty_hairball",
+      "breakpoints": true
     }
   ]
 }
