@@ -30,6 +30,20 @@ describe('validateGraph', () => {
     const errs = validateGraph([{ id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } }, { id: 'n1', type: 'foo', data: {}, position: { x: 0, y: 0 } }] as never, []);
     expect(errs.some((e) => e.includes('foo'))).toBe(true);
   });
+  it('rechaza aiOrchestrator sin intents', () => {
+    const errs = validateGraph([
+      { id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } },
+      { id: 'o', type: 'aiOrchestrator', data: { intents: [] }, position: { x: 0, y: 0 } },
+    ] as never, []);
+    expect(errs.some((e) => e.includes('intent'))).toBe(true);
+  });
+  it('rechaza handles duplicados en switch', () => {
+    const errs = validateGraph([
+      { id: 'n0', type: 'start', data: {}, position: { x: 0, y: 0 } },
+      { id: 's', type: 'switch', data: { varName: 'x', cases: [{ value: 'a', handle: 'h' }, { value: 'b', handle: 'h' }] }, position: { x: 0, y: 0 } },
+    ] as never, []);
+    expect(errs.some((e) => e.includes('duplicad'))).toBe(true);
+  });
 });
 
 // ── Integration tests ──────────────────────────────────────────────────────
