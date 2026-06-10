@@ -17,6 +17,7 @@ function fakeClient(classification: Classification | (() => Promise<Classificati
     classify: async (input) => { if (spy) spy.input = input; return typeof classification === 'function' ? classification() : classification; },
     transcribe: async () => 'audio-transcrito',
     describeImage: async () => 'imagen-descrita',
+    chooseOne: async () => 'fallback',
   };
 }
 function texts(actions: { kind: string }[]): string[] {

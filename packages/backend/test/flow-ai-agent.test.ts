@@ -9,6 +9,7 @@ const fakeClassification: Classification = { materia: 'transito', viabilidad: 'm
 const fakeClient: AiClient = {
   classify: async () => fakeClassification,
   transcribe: async () => '', describeImage: async () => '',
+  chooseOne: async () => 'fallback',
 };
 function node(): FlowNode { return { id: 'n', type: 'aiAgent', data: {}, position: { x: 0, y: 0 } }; }
 
@@ -24,7 +25,7 @@ describe('aiAgent executor', () => {
     expect(r.actions?.some((a) => a.kind === 'handoff')).toBe(true);
   });
   it('si classify lanza, degrada a handoff con reason', async () => {
-    const failing: AiClient = { classify: async () => { throw new Error('boom'); }, transcribe: async () => '', describeImage: async () => '' };
+    const failing: AiClient = { classify: async () => { throw new Error('boom'); }, transcribe: async () => '', describeImage: async () => '', chooseOne: async () => 'fallback' };
     const ctx: ExecutorContext = { context: {}, input: 'hola', conversation: conv, resuming: false, aiClient: failing };
     const r = await aiAgentExec.run(node(), ctx);
     const h = r.actions?.find((a) => a.kind === 'handoff');

@@ -1,7 +1,7 @@
 import OpenAI, { toFile } from 'openai';
 import { MATERIAS } from '@pys/shared';
 import { config } from '../core/config.js';
-import { ClassificationSchema, type AiClient, type ClassifyInput, type Classification } from './types.js';
+import { ClassificationSchema, type AiClient, type ClassifyInput, type Classification, type ChooseOneInput } from './types.js';
 
 /** JSON Schema para Structured Outputs de OpenAI (fuerza la forma de Classification). */
 const CLASSIFICATION_SCHEMA = {
@@ -61,6 +61,30 @@ function buildClient(apiKey: string, model: string): AiClient {
         }],
       });
       return res.choices[0]?.message.content ?? '';
+    },
+
+    async chooseOne(input: ChooseOneInput): Promise<string> {
+      const options = [...input.options, 'fallback'];
+      const res = await client.chat.completions.create({
+        model,
+        messages: [
+          { role: 'system', content: input.systemPrompt },
+          { role: 'user', content: input.userText },
+        ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'choice', strict: true,
+            schema: {
+              type: 'object', additionalProperties: false, required: ['choice'],
+              properties: { choice: { type: 'string', enum: options } },
+            },
+          },
+        },
+      });
+      const content = res.choices[0]?.message.content ?? '{}';
+      const parsed = JSON.parse(content) as { choice?: string };
+      return options.includes(parsed.choice ?? '') ? parsed.choice! : 'fallback';
     },
   };
 }
