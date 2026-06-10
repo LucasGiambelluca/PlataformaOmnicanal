@@ -7,6 +7,7 @@ import { redis } from '../../core/redis.js';
 import { bus } from '../../core/events.js';
 import { config } from '../../core/config.js';
 import { getAdapter } from '../../channels/registry.js';
+import { getCreds } from '../../channels/connections.js';
 import { verifyMetaSignature } from '../../channels/signature.js';
 import type { NormalizedInbound } from '../../channels/types.js';
 import { scheduleFlush } from '../../core/queue.js';
@@ -49,9 +50,14 @@ export async function webhookRoutes(app: FastifyInstance) {
   app.get('/webhooks/:channel', async (req, reply) => {
     const { channel } = req.params as { channel: string };
     if (!isChannel(channel)) return reply.code(404).send({ error: 'canal inválido' });
-    const r = getAdapter(channel).verify(req.query as Record<string, string | undefined>);
-    if (!r.ok) return reply.code(403).send({ error: 'verify falló' });
-    return reply.code(200).send(r.challenge ?? '');
+    const q = req.query as Record<string, string | undefined>;
+    if (channel === 'tiktok') return reply.code(200).send(q['challenge'] ?? '');
+    const creds = await getCreds(channel) as { verifyToken?: string } | null;
+    const expected = creds?.verifyToken ?? config.metaVerifyToken;
+    if (q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === expected) {
+      return reply.code(200).send(q['hub.challenge'] ?? '');
+    }
+    return reply.code(403).send({ error: 'verify falló' });
   });
 
   app.post('/webhooks/:channel', async (req, reply) => {
@@ -59,7 +65,9 @@ export async function webhookRoutes(app: FastifyInstance) {
     if (!isChannel(channel)) return reply.code(404).send({ error: 'canal inválido' });
     const adapter = getAdapter(channel);
     if (config.channelsVerifySignature && channel !== 'tiktok') {
-      const ok = verifyMetaSignature(req.rawBody ?? Buffer.alloc(0), req.headers['x-hub-signature-256'] as string | undefined, config.metaAppSecret);
+      const creds = await getCreds(channel) as { appSecret?: string } | null;
+      const secret = creds?.appSecret ?? config.metaAppSecret;
+      const ok = verifyMetaSignature(req.rawBody ?? Buffer.alloc(0), req.headers['x-hub-signature-256'] as string | undefined, secret);
       if (!ok) return reply.code(401).send({ error: 'firma inválida' });
     }
     const inbound = adapter.parseWebhook({ body: req.body, headers: req.headers as Record<string, string | undefined> });

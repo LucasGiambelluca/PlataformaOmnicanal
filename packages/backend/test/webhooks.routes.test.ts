@@ -41,6 +41,15 @@ describe('POST /webhooks/:channel', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toBe('42');
   });
+  it('GET verify usa el verify token de la conexión guardada', async () => {
+    const { saveConnection } = await import('../src/channels/connections.js');
+    await saveConnection('whatsapp', { phoneNumberId: 'p', accessToken: 't', verifyToken: 'mi-token', appSecret: 's' }, true);
+    const ok = await app.inject({ method: 'GET', url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=mi-token&hub.challenge=ABC' });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toBe('ABC');
+    const bad = await app.inject({ method: 'GET', url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=otro&hub.challenge=ABC' });
+    expect(bad.statusCode).toBe(403);
+  });
   it('dos webhooks concurrentes del mismo usuario nuevo = una sola conversación', async () => {
     const p1 = app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });
     const p2 = app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });

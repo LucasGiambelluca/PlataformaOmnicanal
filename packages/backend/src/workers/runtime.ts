@@ -6,6 +6,7 @@ import { conversations, messages } from '../db/schema.js';
 import { bus } from '../core/events.js';
 import { step } from '../engine/processor.js';
 import { getAdapter } from '../channels/registry.js';
+import { getActiveCreds } from '../channels/connections.js';
 import { config } from '../core/config.js';
 import { stubPolicy } from '../engine/stub-policy.js';
 import { createAiPolicy } from '../engine/ai-policy.js';
@@ -37,7 +38,8 @@ export function startWorkers(policy: Policy = selectPolicy()): Workers {
     const { messageId, channel, externalUserId, text } = job.data as { messageId: string; channel: Channel; externalUserId: string; text: string };
     const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
     if (!m || m.status === 'delivered' || m.status === 'read') return;
-    const res = await getAdapter(channel).send({ channel, externalUserId, text });
+    const creds = config.channelsSim ? undefined : (await getActiveCreds(channel)) ?? undefined;
+    const res = await getAdapter(channel).send({ channel, externalUserId, text }, creds);
     if (!res.ok) throw new Error(res.error ?? 'send failed');
     await db.update(messages).set({ status: 'delivered', externalId: res.providerMessageId }).where(eq(messages.id, messageId));
     const [upd] = await db.select().from(messages).where(eq(messages.id, messageId));
