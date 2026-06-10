@@ -3,7 +3,7 @@ import type { Channel, ConvState, Materia, Viabilidad, FollowUp } from './enums.
 export const NODE_TYPES = [
   'start', 'message', 'question', 'condition', 'switch', 'keyword',
   'setMateria', 'setViabilidad', 'setFollowUp', 'setState', 'handoff', 'close',
-  'aiAgent',
+  'aiAgent', 'aiOrchestrator',
 ] as const;
 export type NodeType = (typeof NODE_TYPES)[number];
 
@@ -48,3 +48,13 @@ export interface SetViabilidadData { viabilidad: Viabilidad }
 export interface SetFollowUpData { followUp: FollowUp }
 export interface SetStateData { state: ConvState }
 export interface HandoffData { reason: string }
+export interface AiAgentData { apiKey: string; model?: string; prompt: string; outputVar?: string }
+export interface OrchestratorIntent { handle: string; description: string }
+export interface OrchestratorData {
+  apiKey: string;
+  model?: string;
+  systemPrompt: string;
+  intents: OrchestratorIntent[];
+  outputVar?: string;
+  temperature?: number;
+}
