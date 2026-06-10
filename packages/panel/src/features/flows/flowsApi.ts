@@ -14,4 +14,5 @@ export const flowsApi = {
   create: (body: FlowUpsert) => api.post<FlowRow>('/flows', body),
   update: (id: string, body: FlowUpsert) => api.put<FlowRow>(`/flows/${id}`, body),
   activate: (id: string) => api.post<FlowRow>(`/flows/${id}/activate`),
+  remove: (id: string) => api.delete<void>(`/flows/${id}`),
 };
