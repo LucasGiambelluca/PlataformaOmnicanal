@@ -10,13 +10,21 @@ import { config } from '../core/config.js';
 import { stubPolicy } from '../engine/stub-policy.js';
 import { createAiPolicy } from '../engine/ai-policy.js';
 import { createOpenAiClient } from '../ai/openai-client.js';
+import { createFlowPolicy } from '../engine/flow/flow-policy.js';
+import { DrizzleFlowDataSource } from '../engine/flow/drizzle-data-source.js';
+import { registerExecutors } from '../engine/flow/bootstrap.js';
 import type { Policy } from '../engine/policy.js';
 import type { Channel } from '@pys/shared';
 
 export interface Workers { ingest: Worker; outbound: Worker; scheduler: Worker; }
 
-/** aiPolicy si hay credenciales/flag; si no, el stub determinista (CI, demos, sin key). */
+/** FlowPolicy si FLOW_ENABLED; si no, aiPolicy con credenciales o el stub determinista. */
 function selectPolicy(): Policy {
+  if (config.flowEnabled) {
+    registerExecutors();
+    const aiClient = config.aiEnabled ? createOpenAiClient() : undefined;
+    return createFlowPolicy(new DrizzleFlowDataSource(), aiClient);
+  }
   return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
 }
 

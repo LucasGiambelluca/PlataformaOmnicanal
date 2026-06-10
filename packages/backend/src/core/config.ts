@@ -22,4 +22,6 @@ export const config = {
   aiModel: process.env.AI_MODEL ?? 'gpt-4o',
   aiTranscribeModel: process.env.AI_TRANSCRIBE_MODEL ?? 'whisper-1',
   aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 20000),
+  // Motor de flujos (P1). Con FLOW_ENABLED=true, FlowPolicy reemplaza stub/IA.
+  flowEnabled: process.env.FLOW_ENABLED === 'true',
 };
