@@ -7,16 +7,8 @@ import { nodeTypes } from './nodeTypes.js';
 import { NODE_CATALOG, CATEGORIES } from './nodeCatalog.js';
 import { NodeConfigPanel } from './NodeConfigPanel.js';
 import { FlowToolbar } from './FlowToolbar.js';
-import { cleanupEdges } from './edgeCleanup.js';
+import { cleanupEdges, branchHandles } from './edgeCleanup.js';
 import { Button } from '../../ui/components.js';
-
-function branchHandlesFor(type: string, data: Record<string, unknown>): string[] {
-  if (type === 'condition') return ['true', 'false'];
-  if (type === 'switch') return [...((data.cases as { handle: string }[] | undefined) ?? []).map((c) => c.handle), 'default'];
-  if (type === 'keyword') return [...((data.groups as { handle: string }[] | undefined) ?? []).map((g) => g.handle), 'none'];
-  if (type === 'aiOrchestrator') return [...((data.intents as { handle: string }[] | undefined) ?? []).map((i) => i.handle), 'fallback'];
-  return [];
-}
 
 export function FlowBuilderPage() {
   const [list, setList] = useState<FlowRow[]>([]);
@@ -47,14 +39,16 @@ export function FlowBuilderPage() {
     const meta = NODE_CATALOG.find((m) => m.type === type);
     if (!meta) return;
     const id = `${type}-${nodes.length + 1}-${Math.floor(Math.random() * 1e6)}`;
-    setNodes((ns) => [...ns, { id, type, data: { ...meta.defaultData }, position: { x: 200, y: 80 + ns.length * 70 } }]);
+    // structuredClone: defaultData tiene arrays anidados (intents/cases/groups);
+    // un spread shallow los compartiría entre nodos creados del mismo catálogo.
+    setNodes((ns) => [...ns, { id, type, data: structuredClone(meta.defaultData), position: { x: 200, y: 80 + ns.length * 70 } }]);
   }
 
   function updateNodeData(data: Record<string, unknown>) {
     if (!selected) return;
     const node = nodes.find((n) => n.id === selected);
     if (!node) return;
-    const validBranches = branchHandlesFor(node.type as string, data);
+    const validBranches = branchHandles(node.type as string, data);
     setNodes((ns) => ns.map((n) => (n.id === selected ? { ...n, data } : n)));
     if (validBranches.length) setEdges((eds) => cleanupEdges(eds, selected, validBranches));
   }

@@ -1,5 +1,6 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { NODE_CATALOG } from './nodeCatalog.js';
+import { branchHandles } from './edgeCleanup.js';
 
 const LABELS: Record<string, string> = Object.fromEntries(NODE_CATALOG.map((n) => [n.type, n.label]));
 
@@ -15,15 +16,6 @@ function summary(type: string, data: Record<string, unknown>): string {
   if (type === 'setState') return String(data.state ?? '');
   if (type === 'handoff') return String(data.reason ?? '');
   return '';
-}
-
-/** Handles de salida (sourceHandle) que muestra cada tipo. [] = un source default sin id. */
-function branchHandles(type: string, data: Record<string, unknown>): string[] {
-  if (type === 'condition') return ['true', 'false'];
-  if (type === 'switch') return [...((data.cases as { handle: string }[] | undefined) ?? []).map((c) => c.handle), 'default'];
-  if (type === 'keyword') return [...((data.groups as { handle: string }[] | undefined) ?? []).map((g) => g.handle), 'none'];
-  if (type === 'aiOrchestrator') return [...((data.intents as { handle: string }[] | undefined) ?? []).map((i) => i.handle), 'fallback'];
-  return [];
 }
 
 function FlowNodeBox({ type, data }: { type: string; data: Record<string, unknown> }) {
