@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { desc, eq, and, ne, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { flows } from '../../db/schema.js';
+import { flows, flowExecutions } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
 import { NotFound, BadRequest } from '../../core/errors.js';
 import { validateGraph } from './validate.js';
@@ -65,6 +65,16 @@ export async function flowsRoutes(app: FastifyInstance) {
       viewport: body.viewport, updatedAt: new Date(),
     }).where(eq(flows.id, id)).returning();
     return f;
+  });
+
+  app.delete('/flows/:id', async (req, reply) => {
+    requireCan(req, 'config:global');
+    const { id } = idParam.parse(req.params);
+    const [f] = await db.select().from(flows).where(eq(flows.id, id));
+    if (!f) throw NotFound();
+    await db.delete(flowExecutions).where(eq(flowExecutions.flowId, id));
+    await db.delete(flows).where(eq(flows.id, id));
+    return reply.code(204).send();
   });
 
   app.post('/flows/:id/activate', async (req) => {

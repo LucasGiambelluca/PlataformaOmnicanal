@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { validateGraph } from '../src/modules/flows/validate.js';
 import { buildApp } from '../src/app.js';
 import { db } from '../src/db/client.js';
-import { users, flows } from '../src/db/schema.js';
+import { eq } from 'drizzle-orm';
+import { users, flows, flowExecutions, contacts, channelIdentities, conversations } from '../src/db/schema.js';
 import { hashPassword } from '../src/core/auth/password.js';
 import { resetDb } from './helpers/db.js';
 import { redis } from '../src/core/redis.js';
@@ -141,6 +142,32 @@ describe('flows routes', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().isActive).toBe(false);
+  });
+
+  it('DELETE /flows/:id borra el flujo y sus ejecuciones (admin)', async () => {
+    const sid = await login('admin');
+    const [f] = await db.insert(flows).values({ name: 'x', trigger: { channel: 'whatsapp', type: 'channel' }, nodes: [{ id: 's', type: 'start', data: {}, position: { x: 0, y: 0 } }], edges: [] }).returning();
+    const [ct] = await db.insert(contacts).values({ displayName: 'T' }).returning();
+    const [ci] = await db.insert(channelIdentities).values({ contactId: ct!.id, channel: 'whatsapp', externalId: 'z1' }).returning();
+    const [c] = await db.insert(conversations).values({ contactId: ct!.id, channelIdentityId: ci!.id, channel: 'whatsapp' }).returning();
+    await db.insert(flowExecutions).values({ conversationId: c!.id, flowId: f!.id, context: {} });
+    const res = await app.inject({ method: 'DELETE', url: `/flows/${f!.id}`, cookies: { pys_sid: sid } });
+    expect(res.statusCode).toBe(204);
+    const rows = await db.select().from(flows).where(eq(flows.id, f!.id));
+    expect(rows.length).toBe(0);
+  });
+
+  it('DELETE /flows/:id 404 si no existe (admin)', async () => {
+    const sid = await login('admin');
+    const res = await app.inject({ method: 'DELETE', url: '/flows/00000000-0000-0000-0000-000000000000', cookies: { pys_sid: sid } });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('DELETE /flows/:id 403 para agente', async () => {
+    const sid = await login('agente');
+    const [f] = await db.insert(flows).values({ name: 'x', trigger: { channel: 'whatsapp', type: 'channel' }, nodes: [], edges: [] }).returning();
+    const res = await app.inject({ method: 'DELETE', url: `/flows/${f!.id}`, cookies: { pys_sid: sid } });
+    expect(res.statusCode).toBe(403);
   });
 
   it('PUT /flows/:id rechaza cambio de canal en flujo activo', async () => {
