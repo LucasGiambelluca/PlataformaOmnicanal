@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, uuid, text, boolean, timestamp, jsonb, pgEnum, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, boolean, timestamp, jsonb, pgEnum, uniqueIndex, index, integer } from 'drizzle-orm/pg-core';
 import {
   ROLES, CHANNELS, MATERIAS, CONV_STATUS, CONV_STATE, FOLLOW_UP, VIABILIDAD,
   OFFICES, MSG_DIR, MSG_TYPE, MSG_STATUS, HANDOFF_ACTION,
@@ -138,3 +138,29 @@ export const legalsurfOrders = pgTable('legalsurf_orders', {
   payload: jsonb('payload').notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const flows = pgTable('flows', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  trigger: jsonb('trigger').notNull(),
+  isActive: boolean('is_active').notNull().default(false),
+  isDefault: boolean('is_default').notNull().default(false),
+  nodes: jsonb('nodes').notNull().default([]),
+  edges: jsonb('edges').notNull().default([]),
+  viewport: jsonb('viewport'),
+  version: integer('version').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ activeIdx: index('flows_active_idx').on(t.isActive) }));
+
+export const flowExecutions = pgTable('flow_executions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  conversationId: uuid('conversation_id').notNull().references(() => conversations.id),
+  flowId: uuid('flow_id').notNull().references(() => flows.id),
+  currentNodeId: text('current_node_id'),
+  awaitingInput: boolean('awaiting_input').notNull().default(false),
+  status: text('status').notNull().default('active'),
+  context: jsonb('context').notNull().default({}),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ convIdx: index('flowexec_conv_idx').on(t.conversationId) }));
