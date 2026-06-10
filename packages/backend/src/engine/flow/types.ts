@@ -16,6 +16,8 @@ export interface ExecutorContext {
   input: string;                       // texto inbound concatenado del turno
   conversation: Conversation;
   aiClient?: AiClient;
+  /** Construye un AiClient con credenciales explícitas (nodo aiOrchestrator). */
+  aiClientFactory?: (opts: { apiKey: string; model?: string }) => AiClient;
   resuming: boolean;                   // true si re-entramos a un nodo que esperaba input
 }
 
