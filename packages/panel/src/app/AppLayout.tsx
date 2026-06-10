@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { MessageSquare, Calendar, ClipboardList, FolderOpen, Phone, BarChart3, Users, Menu, X, type LucideIcon } from 'lucide-react';
+import { MessageSquare, Calendar, ClipboardList, FolderOpen, Phone, BarChart3, Users, Workflow, Menu, X, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../lib/auth.js';
 import { useIsMobile } from '../lib/useMediaQuery.js';
 import { can } from '@pys/shared';
@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { to: '/legalsurf', label: 'Legal Surf', icon: FolderOpen },
   { to: '/llamadas', label: 'Llamadas 72hs', icon: Phone },
   { to: '/metricas', label: 'Métricas', icon: BarChart3 },
+  { to: '/flujos', label: 'Flujos', icon: Workflow, adminOnly: true },
   { to: '/equipo', label: 'Equipo', icon: Users, adminOnly: true },
 ];
 
