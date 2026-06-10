@@ -39,7 +39,7 @@ export function makeMetaAdapter(channel: Channel): ChannelAdapter {
         });
         const json = (await res.json()) as { message_id?: string };
         return { ok: res.ok, providerMessageId: json.message_id ?? null };
-      } catch (e) { return { ok: false, providerMessageId: null, error: (e as Error).message }; }
+      } catch { return { ok: false, providerMessageId: null, error: 'Error de red al enviar' }; }
     },
   };
 }

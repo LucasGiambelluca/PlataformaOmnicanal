@@ -49,8 +49,9 @@ export const whatsappAdapter: ChannelAdapter = {
       });
       const json = (await res.json()) as { messages?: { id: string }[] };
       return { ok: res.ok, providerMessageId: json.messages?.[0]?.id ?? null };
-    } catch (e) {
-      return { ok: false, providerMessageId: null, error: (e as Error).message };
+    } catch {
+      // Mensaje fijo: el error de fetch puede incluir la URL/headers con el token.
+      return { ok: false, providerMessageId: null, error: 'Error de red al enviar' };
     }
   },
 };

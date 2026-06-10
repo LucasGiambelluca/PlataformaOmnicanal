@@ -1,6 +1,5 @@
 import type { ChannelAdapter, NormalizedInbound, OutboundMessage, SendResult, WebhookReq } from './types.js';
 import type { MsgType, ChannelCreds } from '@pys/shared';
-import { config } from '../core/config.js';
 import { simSend } from './sim-transport.js';
 
 interface TtBody { data?: { user?: { open_id: string; nickname?: string }; message?: { id: string; create_time: number; type: string; content: string; media_url?: string } } }
