@@ -9,8 +9,18 @@ import { NodeConfigPanel } from './NodeConfigPanel.js';
 import { FlowToolbar } from './FlowToolbar.js';
 import { cleanupEdges, branchHandles } from './edgeCleanup.js';
 import { Button } from '../../ui/components.js';
+import { useAuth } from '../../lib/auth.js';
 
 export function FlowBuilderPage() {
+  const { user } = useAuth();
+  // El builder es solo para administradores (el backend ya exige config:global).
+  if (user && user.role !== 'admin') {
+    return <div style={{ padding: 24, color: 'var(--muted)' }}>Solo los administradores pueden editar flujos.</div>;
+  }
+  return <FlowBuilder />;
+}
+
+function FlowBuilder() {
   const [list, setList] = useState<FlowRow[]>([]);
   const [current, setCurrent] = useState<FlowRow | null>(null);
   const [name, setName] = useState('');
