@@ -7,6 +7,8 @@ import type { FlowNode, FlowEdge, FlowTrigger } from '@pys/shared';
 // ---------------------------------------------------------------------------
 // Patterns (copiados de stub-policy.ts)
 // ---------------------------------------------------------------------------
+const HOSTIL_PATTERNS = ['idiota', 'estafa', 'garca', 'forro', 'basura', 'chorr'];
+
 const MATERIA_PATTERNS = [
   { handle: 'jubilaciones', patterns: ['jubilaci', 'anses', 'moratoria'] },
   { handle: 'pension',      patterns: ['pensi[oó]n'] },
@@ -64,7 +66,7 @@ export const DEFAULT_FLOW_NODES: FlowNode[] = [
   {
     id: 'kwHostil',
     type: 'keyword',
-    data: { groups: [{ handle: 'hostil', patterns: ['idiota', 'estafa', 'garca', 'forro', 'basura', 'chorr'] }] },
+    data: { groups: [{ handle: 'hostil', patterns: HOSTIL_PATTERNS }] },
     position: { x: 900, y: 100 },
   },
   {
@@ -206,6 +208,14 @@ export const DEFAULT_FLOW_NODES: FlowNode[] = [
     position: { x: 2700, y: 600 },
   },
 
+  // Hostile check at cita phase (fan-in to existing hostil chain)
+  {
+    id: 'kwHostilCita',
+    type: 'keyword',
+    data: { groups: [{ handle: 'hostil', patterns: HOSTIL_PATTERNS }] },
+    position: { x: 3000, y: 350 },
+  },
+
   // Rejection at cita phase
   {
     id: 'kwRechazoCita',
@@ -322,8 +332,12 @@ export const DEFAULT_FLOW_EDGES: FlowEdge[] = [
   // pedirMas → pregunta (LOOP: waits for next message)
   { id: 'e32', source: 'pedirMas', target: 'pregunta' },
 
-  // preguntaCita → kwRechazoCita (after resume)
-  { id: 'e33', source: 'preguntaCita', target: 'kwRechazoCita' },
+  // preguntaCita → kwHostilCita (after resume)
+  { id: 'e33', source: 'preguntaCita', target: 'kwHostilCita' },
+
+  // kwHostilCita: hostil → hostilFollow (fan-in); none → kwRechazoCita
+  { id: 'e43', source: 'kwHostilCita', target: 'hostilFollow',  sourceHandle: 'hostil' },
+  { id: 'e44', source: 'kwHostilCita', target: 'kwRechazoCita', sourceHandle: 'none' },
 
   // kwRechazoCita: rechazo → rechazoCitaFollow; none → kwAfirma
   { id: 'e34', source: 'kwRechazoCita', target: 'rechazoCitaFollow', sourceHandle: 'rechazo' },

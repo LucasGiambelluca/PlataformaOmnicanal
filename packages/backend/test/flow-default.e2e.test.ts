@@ -59,4 +59,15 @@ describe('e2e flujo default (paridad stub)', () => {
     const [conv] = await db.select().from(conversations);
     expect(conv!.followUp).toBe('rechazo');
   });
+
+  it('hostilidad en fase cita cierra la conversacion', async () => {
+    await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: wa('flowcli3', 'hola') });
+    await waitFor(async () => (await db.select().from(messages).where(eq(messages.direction, 'outbound_bot'))).length >= 1);
+    await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: wa('flowcli3', 'tuve un accidente de tránsito') });
+    await waitFor(async () => { const [c] = await db.select().from(conversations); return c?.state === 'viable'; });
+    await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: wa('flowcli3', 'son unos estafadores, basura') });
+    await waitFor(async () => { const [c] = await db.select().from(conversations); return c?.status === 'cerrada'; });
+    const [conv] = await db.select().from(conversations);
+    expect(conv!.followUp).toBe('hostil');
+  });
 });
