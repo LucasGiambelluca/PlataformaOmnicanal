@@ -96,7 +96,9 @@ export interface FlowDataSource {
 - Límite anti-bucle del engine (`MAX_ITERATIONS=50`) se conserva.
 
 **Executors portados (genéricos):** `message`, `question`, `condition`, `switch`,
-`keyword`, `timer`, `handover`, `webhook`, `flowLink`, `textSplitter`, `start`/`input`.
+`keyword`, `start`. (`timer`, `webhook`, `flowLink`, `textSplitter` quedaron **diferidos
+a P1.5** — requieren ejecución asíncrona/job diferido que no encaja en un `decide()`
+síncrono; ver plan. `handover` se cubre con el nodo legal `handoff`.)
 
 **Executors descartados (e-commerce):** todos los de order/cart/stock/catalog/location/slot/
 businessHours/report y servicios acoplados (`ProductService`, `LocationService`, etc.).
@@ -144,6 +146,8 @@ history, currentTurn })` (interfaz existente en `ai/types.ts`) y escribe el resu
 downstream ramifican según esas variables.
 
 - `AiClient` se inyecta a `FlowPolicy` (igual que `createAiPolicy` recibe el client hoy).
+- **P1: `history` va vacío** (el nodo clasifica solo el turno actual); alimentar historial
+  de conversación al classify queda para P2.
 - Sin `OPENAI_API_KEY` / `AI_ENABLED=false`: el nodo degrada como hace `ai-policy` hoy
   (handoff con mensaje de derivación) o el flujo simplemente no usa el nodo.
 - Reusa `enrich()`, `buildSystemPrompt()`, `ClassificationSchema` del módulo `ai/`.
@@ -180,8 +184,9 @@ tipos de nodo conocidos. Flujo inválido se rechaza con 422.
 - Ruta nueva en el panel (admin), detrás del permiso `config:global`.
 - Un componente custom por tipo de nodo del set P1 (genéricos + legales + ai-agent).
 - Panel lateral de configuración por nodo (edita `node.data`).
-- Serializa `{ nodes, edges, viewport }` y persiste vía el CRUD.
-- Selector de canal del flujo (WA / IG / Messenger / TikTok) + flag activo.
+- Serializa `{ nodes, edges }` y persiste vía el CRUD (viewport: pendiente, `fitView` compensa).
+- Activación vía botón "Activar" (el canal viene del `trigger` del flujo). Selector de canal
+  en UI y botón "crear flujo" desde el panel: mejora incremental post-P1 (la API ya lo soporta).
 
 ## Modelo de datos (Drizzle — migración nueva)
 
