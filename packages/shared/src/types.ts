@@ -37,3 +37,24 @@ export interface IntakeForm {
 export type WsEvent =
   | { type: 'message:new'; conversationId: string; message: Message }
   | { type: 'conversation:updated'; conversation: Conversation };
+
+export interface Appointment {
+  id: string;
+  conversationId: string | null;
+  contactId: string;
+  contactName: string;
+  agentId: string | null;
+  agentNombre: string | null;
+  office: Office;
+  scheduledAt: string;
+  durationMin: number;
+  status: 'pendiente' | 'confirmada' | 'cancelada' | 'realizada' | 'no_show';
+}
+export interface AvailabilityRow { weekday: number; startMin: number; endMin: number }
+export interface AgentSchedule {
+  agentId: string;
+  nombre: string;
+  slotDurationMin: number;
+  availability: AvailabilityRow[];
+  materias: Materia[];
+}
