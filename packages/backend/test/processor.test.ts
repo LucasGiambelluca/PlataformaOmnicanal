@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db/client.js';
-import { contacts, channelIdentities, conversations, messages } from '../src/db/schema.js';
+import { contacts, channelIdentities, conversations, messages, appointments } from '../src/db/schema.js';
 import { resetDb } from './helpers/db.js';
 import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
@@ -17,6 +17,14 @@ async function seedConv(state: 'nuevo' | 'calificando' = 'nuevo', inbound = 'hol
   const [conv] = await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, channel: 'whatsapp', status: 'bot', state }).returning();
   await db.insert(messages).values({ conversationId: conv!.id, direction: 'inbound', type: 'text', body: inbound, status: 'received' });
   return conv!.id;
+}
+
+async function seedBotConversation() {
+  const [c] = await db.insert(contacts).values({ displayName: 'Test Contact' }).returning();
+  const [ci] = await db.insert(channelIdentities).values({ contactId: c!.id, channel: 'whatsapp', externalId: 'wa-book-1' }).returning();
+  const [conv] = await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, channel: 'whatsapp', status: 'bot', state: 'nuevo' }).returning();
+  await db.insert(messages).values({ conversationId: conv!.id, direction: 'inbound', type: 'text', body: 'quiero una cita', status: 'received' });
+  return { convId: conv!.id, contactId: c!.id };
 }
 
 describe('processor.step', () => {
@@ -58,5 +66,18 @@ describe('processor.step', () => {
     await step(id);
     const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
     expect(conv!.lastBotStepAt!.getTime()).toBe(inbound!.createdAt.getTime());
+  });
+  it('bookSlot inserta appointment y pasa la conversación a agendada', async () => {
+    const { convId, contactId } = await seedBotConversation();
+    const slotIso = '2026-06-22T13:00:00.000Z';
+    const policy = { decide: async () => ({ actions: [
+      { kind: 'bookSlot', agentId: null, office: 'caba', scheduledAt: slotIso, durationMin: 30 },
+    ] }) };
+    await step(convId, policy as never);
+    const appts = await db.select().from(appointments).where(eq(appointments.contactId, contactId));
+    expect(appts.length).toBe(1);
+    expect(appts[0]!.scheduledAt.toISOString()).toBe(slotIso);
+    const [c] = await db.select().from(conversations).where(eq(conversations.id, convId));
+    expect(c!.status).toBe('agendada');
   });
 });
