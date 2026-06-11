@@ -2,6 +2,7 @@ import type { Conversation } from '@pys/shared';
 import type { FlowNode } from '@pys/shared';
 import type { Action } from '../policy.js';
 import type { AiClient } from '../../ai/types.js';
+import type { FindSlotsInput, Slot } from '../../scheduling/slots.js';
 
 /** Estado de ejecución mutado por el engine y persistido entre turnos. */
 export interface ExecutionState {
@@ -11,6 +12,8 @@ export interface ExecutionState {
   context: Record<string, unknown>;
 }
 
+export interface SchedulingPort { findSlots(input: FindSlotsInput): Promise<Slot[]> }
+
 export interface ExecutorContext {
   context: Record<string, unknown>;   // variables acumuladas del flujo
   input: string;                       // texto inbound concatenado del turno
@@ -18,6 +21,7 @@ export interface ExecutorContext {
   aiClient?: AiClient;
   /** Construye un AiClient con credenciales explícitas (nodo aiOrchestrator). */
   aiClientFactory?: (opts: { apiKey: string; model?: string }) => AiClient;
+  scheduling?: SchedulingPort;
   resuming: boolean;                   // true si re-entramos a un nodo que esperaba input
 }
 

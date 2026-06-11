@@ -1,7 +1,7 @@
 import type { Conversation, FlowDefinition, FlowNode } from '@pys/shared';
 import type { Action } from '../policy.js';
 import type { AiClient } from '../../ai/types.js';
-import type { ExecutionState } from './types.js';
+import type { ExecutionState, SchedulingPort } from './types.js';
 import { getExecutor } from './registry.js';
 
 const MAX_ITERATIONS = 50;
@@ -33,6 +33,7 @@ export async function advance(
   conversation: Conversation,
   aiClient?: AiClient,
   aiClientFactory?: (opts: { apiKey: string; model?: string }) => AiClient,
+  scheduling?: SchedulingPort,
 ): Promise<{ actions: Action[]; status: ExecutionState['status'] }> {
   let node: FlowNode | undefined;
   if (state.currentNodeId) {
@@ -47,7 +48,7 @@ export async function advance(
   let context = { ...state.context };
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const res = await getExecutor(node.type).run(node, { context, input, conversation, aiClient, aiClientFactory, resuming });
+    const res = await getExecutor(node.type).run(node, { context, input, conversation, aiClient, aiClientFactory, scheduling, resuming });
     if (res.actions) actions.push(...res.actions);
     if (res.context) context = { ...context, ...res.context };
     resuming = false;

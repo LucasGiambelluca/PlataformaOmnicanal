@@ -14,6 +14,7 @@ import { createOpenAiClient, createOpenAiClientWith } from '../ai/openai-client.
 import { createFlowPolicy } from '../engine/flow/flow-policy.js';
 import { DrizzleFlowDataSource } from '../engine/flow/drizzle-data-source.js';
 import { registerExecutors } from '../engine/flow/bootstrap.js';
+import { DrizzleSchedulingPort } from '../scheduling/drizzle-scheduling.js';
 import type { Policy } from '../engine/policy.js';
 import type { Channel } from '@pys/shared';
 
@@ -24,7 +25,7 @@ function selectPolicy(): Policy {
   if (config.flowEnabled) {
     registerExecutors();
     const aiClient = config.aiEnabled ? createOpenAiClient() : undefined;
-    return createFlowPolicy(new DrizzleFlowDataSource(), aiClient, createOpenAiClientWith);
+    return createFlowPolicy(new DrizzleFlowDataSource(), aiClient, createOpenAiClientWith, new DrizzleSchedulingPort());
   }
   return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
 }

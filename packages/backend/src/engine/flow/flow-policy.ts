@@ -1,6 +1,7 @@
 import type { Policy, PolicyContext, PolicyDecision } from '../policy.js';
 import type { AiClient } from '../../ai/types.js';
 import type { FlowDataSource } from './data-source.js';
+import type { SchedulingPort } from './types.js';
 import { advance } from './engine.js';
 import { templates } from '../../ai/templates.js';
 
@@ -14,6 +15,7 @@ export function createFlowPolicy(
   dataSource: FlowDataSource,
   aiClient?: AiClient,
   aiClientFactory?: (opts: { apiKey: string; model?: string }) => AiClient,
+  scheduling?: SchedulingPort,
 ): Policy {
   return {
     async decide(ctx: PolicyContext): Promise<PolicyDecision> {
@@ -22,7 +24,7 @@ export function createFlowPolicy(
       const state = await dataSource.getOrCreateExecution(ctx.conversation.id, flow.id);
       const input = ctx.newMessages.map((m) => m.body).join(' ');
       try {
-        const { actions } = await advance(flow, state, input, ctx.conversation, aiClient, aiClientFactory);
+        const { actions } = await advance(flow, state, input, ctx.conversation, aiClient, aiClientFactory, scheduling);
         await dataSource.saveExecution(ctx.conversation.id, state);
         return { actions };
       } catch (e) {
