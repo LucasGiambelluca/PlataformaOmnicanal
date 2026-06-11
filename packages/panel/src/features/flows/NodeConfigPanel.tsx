@@ -57,6 +57,16 @@ export function NodeConfigPanel({ node, onChange }: Props) {
       {type === 'setState' && <Enum label="Estado" value={String(d.state ?? '')} options={CONV_STATE} onChange={(v) => set({ state: v })} />}
       {type === 'handoff' && (<><label style={labelStyle}>Motivo</label><input style={inputStyle} value={String(d.reason ?? '')} onChange={(e) => set({ reason: e.target.value })} /></>)}
 
+      {type === 'agendarCita' && (
+        <>
+          <label style={labelStyle}>Días a futuro a ofrecer</label>
+          <input style={inputStyle} type="number" value={String(d.daysAhead ?? 14)} onChange={(e) => set({ daysAhead: Number(e.target.value) })} />
+          <label style={labelStyle}>Cuántos turnos ofrecer</label>
+          <input style={inputStyle} type="number" value={String(d.slotsToOffer ?? 5)} onChange={(e) => set({ slotsToOffer: Number(e.target.value) })} />
+          <div style={{ color: '#888', marginTop: 8, fontSize: 12 }}>La materia se toma de la conversación (nodos previos).</div>
+        </>
+      )}
+
       {type === 'aiOrchestrator' && (
         <>
           <label style={labelStyle}>API key (OpenAI)</label>
