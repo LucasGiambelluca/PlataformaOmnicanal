@@ -18,6 +18,7 @@ import { stubRoutes } from './modules/stubs/routes.js';
 import { webhookRoutes } from './modules/webhooks/routes.js';
 import { flowsRoutes } from './modules/flows/routes.js';
 import { connectionsRoutes } from './modules/connections/routes.js';
+import { appointmentsRoutes } from './modules/appointments/routes.js';
 
 declare module 'fastify' {
   interface FastifyRequest { user: SessionUser | null }
@@ -56,5 +57,6 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(webhookRoutes);
   await app.register(flowsRoutes);
   await app.register(connectionsRoutes);
+  await app.register(appointmentsRoutes);
   return app;
 }
