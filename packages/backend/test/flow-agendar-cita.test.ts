@@ -39,6 +39,14 @@ describe('agendarCitaExec', () => {
     expect(r.waitForInput).toBeFalsy();
   });
 
+  it('resume con input concatenado ("quiero un turno 2") → bookSlot del slot 2', async () => {
+    // El processor puede concatenar un mensaje previo re-procesado; el executor toma el último número.
+    const r = await agendarCitaExec.run(node(), ctx({ resuming: true, input: 'quiero un turno 2', context: { offeredSlots: SLOTS } }));
+    const book = r.actions!.find((a) => a.kind === 'bookSlot') as { kind: string; agentId: string; scheduledAt: string };
+    expect(book.agentId).toBe('a2');
+    expect(book.scheduledAt).toBe('2026-06-22T14:00:00.000Z');
+  });
+
   it('resume inválido → re-pregunta y conserva la oferta', async () => {
     const r = await agendarCitaExec.run(node(), ctx({ resuming: true, input: 'mañana', context: { offeredSlots: SLOTS } }));
     expect(r.waitForInput).toBe(true);

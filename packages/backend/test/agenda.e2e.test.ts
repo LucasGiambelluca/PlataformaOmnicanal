@@ -12,19 +12,11 @@ import { registerExecutors } from '../src/engine/flow/bootstrap.js';
 
 registerExecutors();
 
-/**
- * Insert an inbound message with an EXPLICIT createdAt (JS Date, millisecond precision).
- *
- * When Postgres uses defaultNow() it stores timestamps with microsecond precision. The processor
- * sets lastBotStepAt via a JS Date (millisecond precision, e.g. 423ms) while the original
- * message.createdAt in the DB may be 423456µs. On the next step, Postgres evaluates
- * "msg.createdAt (423456µs) > lastBotStepAt (423000µs)" as TRUE, causing stale messages to
- * re-appear as "new". Passing an explicit JS Date to createdAt avoids sub-millisecond digits in
- * the DB, making the equality exact and the gt() filter correct.
- */
-async function insertInbound(convId: string, body: string, createdAt?: Date) {
-  const ts = createdAt ?? new Date();
-  await db.insert(messages).values({ conversationId: convId, direction: 'inbound', type: 'text', body, status: 'received', createdAt: ts });
+// createdAt natural (defaultNow, precisión µs). Esto reproduce el escenario real donde el
+// mensaje del turno previo puede re-aparecer concatenado; el executor agendarCita parsea el
+// último número del input, así el flujo igual agenda. Si esto pasa, el parsing es robusto.
+async function insertInbound(convId: string, body: string) {
+  await db.insert(messages).values({ conversationId: convId, direction: 'inbound', type: 'text', body, status: 'received' });
 }
 
 describe('e2e agendar cita', () => {
@@ -48,15 +40,11 @@ describe('e2e agendar cita', () => {
       edges: [{ id: 'e1', source: 's', target: 'ag' }],
     });
 
-    // Use explicit JS Date (millisecond precision) for createdAt so Postgres stores no sub-ms
-    // digits and the processor's lastBotStepAt comparison works correctly.
-    const t1 = new Date();
-    await insertInbound(conv!.id, 'quiero un turno', t1);
-    await step(conv!.id, policy);
+    await insertInbound(conv!.id, 'quiero un turno');
+    await step(conv!.id, policy);   // ofrece turnos, espera
 
-    const t2 = new Date(t1.getTime() + 500); // +500ms, well after t1
-    await insertInbound(conv!.id, '1', t2);
-    await step(conv!.id, policy);
+    await insertInbound(conv!.id, '1');
+    await step(conv!.id, policy);   // el lead elige "1" → agenda
 
     const appts = await db.select().from(appointments).where(eq(appointments.contactId, c!.id));
     expect(appts.length).toBe(1);

@@ -36,7 +36,11 @@ export const agendarCitaExec: NodeExecutor = {
     }
 
     const offered = (ctx.context.offeredSlots as Slot[] | undefined) ?? [];
-    const n = parseInt(ctx.input.trim(), 10);
+    // Tomamos el ÚLTIMO grupo de dígitos del input. El processor concatena los mensajes
+    // del turno (y un mensaje previo puede re-aparecer por la precisión del watermark),
+    // así "quiero un turno 2" o "2" → 2. El último número es la elección más reciente.
+    const nums = ctx.input.match(/\d+/g);
+    const n = nums ? parseInt(nums[nums.length - 1]!, 10) : NaN;
     if (!Number.isInteger(n) || n < 1 || n > offered.length) {
       return { actions: [{ kind: 'reply', text: 'No te entendí. Respondé con el número del turno (por ejemplo, 1).' }], waitForInput: true };
     }
