@@ -18,6 +18,9 @@ export default defineConfig({
       // Tests nunca usan IA real: stubPolicy determinista, independiente de un
       // OPENAI_API_KEY que pudiera estar exportado en el entorno del shell.
       AI_ENABLED: 'false',
+      // FlowPolicy off por defecto en tests; los e2e de flujo lo activan por archivo.
+      FLOW_ENABLED: 'false',
+      CHANNELS_TOKEN_KEY: '0000000000000000000000000000000000000000000000000000000000000000',
     },
   },
 });

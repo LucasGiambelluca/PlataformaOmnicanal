@@ -1,7 +1,9 @@
 import { sql, db } from './client.js';
-import { users, contacts, channelIdentities, conversations, messages, intakeForms, offices } from './schema.js';
+import { users, contacts, channelIdentities, conversations, messages, intakeForms, offices, flows } from './schema.js';
 import { hashPassword } from '../core/auth/password.js';
 import type { Channel, Materia } from '@pys/shared';
+import { eq } from 'drizzle-orm';
+import { DEFAULT_FLOW_NODES, DEFAULT_FLOW_EDGES, DEFAULT_FLOW_TRIGGER } from './flows/default-flow.js';
 
 async function main() {
   await sql`TRUNCATE TABLE handoff_events, messages, intake_forms, appointments, legalsurf_orders, conversations, channel_identities, contacts, users, offices RESTART IDENTITY CASCADE`;
@@ -61,6 +63,14 @@ async function main() {
       });
     }
   }
+  const [existingFlow] = await db.select().from(flows).where(eq(flows.isDefault, true));
+  if (!existingFlow) {
+    await db.insert(flows).values({
+      name: 'Flujo default (paridad stub)', trigger: DEFAULT_FLOW_TRIGGER,
+      nodes: DEFAULT_FLOW_NODES, edges: DEFAULT_FLOW_EDGES, isActive: true, isDefault: true,
+    });
+  }
+
   console.log('seed OK');
   await sql.end();
 }

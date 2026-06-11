@@ -20,10 +20,13 @@ export type Classification = z.infer<typeof ClassificationSchema>;
 
 export interface ChatTurn { role: 'user' | 'assistant'; text: string; }
 export interface ClassifyInput { systemPrompt: string; history: ChatTurn[]; currentTurn: string; }
+export interface ChooseOneInput { systemPrompt: string; userText: string; options: string[] }
 
 /** Cliente de IA inyectable: real (OpenAI) en runtime, fake en tests. */
 export interface AiClient {
   classify(input: ClassifyInput): Promise<Classification>;
   transcribe(audioUrl: string): Promise<string>;
   describeImage(imageUrl: string): Promise<string>;
+  /** Elige exactamente una de `options` (o 'fallback' si ninguna aplica). */
+  chooseOne(input: ChooseOneInput): Promise<string>;
 }

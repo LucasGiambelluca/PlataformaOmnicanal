@@ -1,5 +1,5 @@
 import type { ChannelAdapter, NormalizedInbound, OutboundMessage, SendResult, WebhookReq } from './types.js';
-import type { MsgType } from '@pys/shared';
+import type { MsgType, ChannelCreds, WhatsappCreds } from '@pys/shared';
 import { config } from '../core/config.js';
 import { simSend } from './sim-transport.js';
 
@@ -38,18 +38,20 @@ export const whatsappAdapter: ChannelAdapter = {
     }
     return out;
   },
-  async send(msg: OutboundMessage): Promise<SendResult> {
-    if (config.channelsSim) return simSend(msg);
+  async send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult> {
+    if (!creds) return simSend(msg);
+    const c = creds as WhatsappCreds;
     try {
-      const res = await fetch(`https://graph.facebook.com/v20.0/${process.env.WA_PHONE_ID}/messages`, {
+      const res = await fetch(`https://graph.facebook.com/v20.0/${c.phoneNumberId}/messages`, {
         method: 'POST',
-        headers: { authorization: `Bearer ${process.env.WA_TOKEN}`, 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${c.accessToken}`, 'content-type': 'application/json' },
         body: JSON.stringify({ messaging_product: 'whatsapp', to: msg.externalUserId, type: 'text', text: { body: msg.text } }),
       });
       const json = (await res.json()) as { messages?: { id: string }[] };
       return { ok: res.ok, providerMessageId: json.messages?.[0]?.id ?? null };
-    } catch (e) {
-      return { ok: false, providerMessageId: null, error: (e as Error).message };
+    } catch {
+      // Mensaje fijo: el error de fetch puede incluir la URL/headers con el token.
+      return { ok: false, providerMessageId: null, error: 'Error de red al enviar' };
     }
   },
 };

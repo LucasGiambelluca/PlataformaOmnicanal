@@ -1,7 +1,7 @@
 import OpenAI, { toFile } from 'openai';
 import { MATERIAS } from '@pys/shared';
 import { config } from '../core/config.js';
-import { ClassificationSchema, type AiClient, type ClassifyInput, type Classification } from './types.js';
+import { ClassificationSchema, type AiClient, type ClassifyInput, type Classification, type ChooseOneInput } from './types.js';
 
 /** JSON Schema para Structured Outputs de OpenAI (fuerza la forma de Classification). */
 const CLASSIFICATION_SCHEMA = {
@@ -18,14 +18,14 @@ const CLASSIFICATION_SCHEMA = {
   },
 } as const;
 
-/** Implementación real de AiClient sobre OpenAI (GPT-4o + Whisper + visión). */
-export function createOpenAiClient(): AiClient {
-  const client = new OpenAI({ apiKey: config.openaiApiKey, timeout: config.aiTimeoutMs });
+/** Construcción interna parametrizable del cliente OpenAI. */
+function buildClient(apiKey: string, model: string): AiClient {
+  const client = new OpenAI({ apiKey, timeout: config.aiTimeoutMs });
 
   return {
     async classify(input: ClassifyInput): Promise<Classification> {
       const res = await client.chat.completions.create({
-        model: config.aiModel,
+        model,
         messages: [
           { role: 'system', content: input.systemPrompt },
           ...input.history.map((t) => ({ role: t.role === 'user' ? ('user' as const) : ('assistant' as const), content: t.text })),
@@ -51,7 +51,7 @@ export function createOpenAiClient(): AiClient {
 
     async describeImage(imageUrl: string): Promise<string> {
       const res = await client.chat.completions.create({
-        model: config.aiModel,
+        model,
         messages: [{
           role: 'user',
           content: [
@@ -62,5 +62,39 @@ export function createOpenAiClient(): AiClient {
       });
       return res.choices[0]?.message.content ?? '';
     },
+
+    async chooseOne(input: ChooseOneInput): Promise<string> {
+      const options = [...input.options, 'fallback'];
+      const res = await client.chat.completions.create({
+        model,
+        messages: [
+          { role: 'system', content: input.systemPrompt },
+          { role: 'user', content: input.userText },
+        ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'choice', strict: true,
+            schema: {
+              type: 'object', additionalProperties: false, required: ['choice'],
+              properties: { choice: { type: 'string', enum: options } },
+            },
+          },
+        },
+      });
+      const content = res.choices[0]?.message.content ?? '{}';
+      const parsed = JSON.parse(content) as { choice?: string };
+      return options.includes(parsed.choice ?? '') ? parsed.choice! : 'fallback';
+    },
   };
+}
+
+/** Cliente OpenAI con credenciales del entorno (sub-proyecto 3). */
+export function createOpenAiClient(): AiClient {
+  return buildClient(config.openaiApiKey, config.aiModel);
+}
+
+/** Cliente OpenAI con credenciales explícitas (nodo aiOrchestrator: key por nodo). */
+export function createOpenAiClientWith(opts: { apiKey: string; model?: string }): AiClient {
+  return buildClient(opts.apiKey, opts.model ?? config.aiModel);
 }

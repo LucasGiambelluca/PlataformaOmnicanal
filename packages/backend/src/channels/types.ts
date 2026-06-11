@@ -1,4 +1,4 @@
-import type { Channel, MsgType } from '@pys/shared';
+import type { Channel, MsgType, ChannelCreds } from '@pys/shared';
 
 export interface NormalizedInbound {
   channel: Channel;
@@ -17,5 +17,5 @@ export interface ChannelAdapter {
   channel: Channel;
   verify(query: Record<string, string | undefined>): { ok: boolean; challenge?: string };
   parseWebhook(req: WebhookReq): NormalizedInbound[];
-  send(msg: OutboundMessage): Promise<SendResult>;
+  send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult>;
 }

@@ -6,17 +6,26 @@ import { conversations, messages } from '../db/schema.js';
 import { bus } from '../core/events.js';
 import { step } from '../engine/processor.js';
 import { getAdapter } from '../channels/registry.js';
+import { getActiveCreds } from '../channels/connections.js';
 import { config } from '../core/config.js';
 import { stubPolicy } from '../engine/stub-policy.js';
 import { createAiPolicy } from '../engine/ai-policy.js';
-import { createOpenAiClient } from '../ai/openai-client.js';
+import { createOpenAiClient, createOpenAiClientWith } from '../ai/openai-client.js';
+import { createFlowPolicy } from '../engine/flow/flow-policy.js';
+import { DrizzleFlowDataSource } from '../engine/flow/drizzle-data-source.js';
+import { registerExecutors } from '../engine/flow/bootstrap.js';
 import type { Policy } from '../engine/policy.js';
 import type { Channel } from '@pys/shared';
 
 export interface Workers { ingest: Worker; outbound: Worker; scheduler: Worker; }
 
-/** aiPolicy si hay credenciales/flag; si no, el stub determinista (CI, demos, sin key). */
+/** FlowPolicy si FLOW_ENABLED; si no, aiPolicy con credenciales o el stub determinista. */
 function selectPolicy(): Policy {
+  if (config.flowEnabled) {
+    registerExecutors();
+    const aiClient = config.aiEnabled ? createOpenAiClient() : undefined;
+    return createFlowPolicy(new DrizzleFlowDataSource(), aiClient, createOpenAiClientWith);
+  }
   return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
 }
 
@@ -29,7 +38,8 @@ export function startWorkers(policy: Policy = selectPolicy()): Workers {
     const { messageId, channel, externalUserId, text } = job.data as { messageId: string; channel: Channel; externalUserId: string; text: string };
     const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
     if (!m || m.status === 'delivered' || m.status === 'read') return;
-    const res = await getAdapter(channel).send({ channel, externalUserId, text });
+    const creds = config.channelsSim ? undefined : (await getActiveCreds(channel)) ?? undefined;
+    const res = await getAdapter(channel).send({ channel, externalUserId, text }, creds);
     if (!res.ok) throw new Error(res.error ?? 'send failed');
     await db.update(messages).set({ status: 'delivered', externalId: res.providerMessageId }).where(eq(messages.id, messageId));
     const [upd] = await db.select().from(messages).where(eq(messages.id, messageId));

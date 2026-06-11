@@ -15,6 +15,7 @@ function fakeClient(over: Partial<AiClient> = {}): AiClient {
     classify: async () => { throw new Error('no usado'); },
     transcribe: async () => 'TRANSCRIPCION',
     describeImage: async () => 'DESCRIPCION_IMAGEN',
+    chooseOne: async () => 'fallback',
     ...over,
   };
 }
