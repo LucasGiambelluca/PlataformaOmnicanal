@@ -1,15 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { desc, eq, and, ne } from 'drizzle-orm';
+import { eq, and, ne, desc } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { appointments, legalsurfOrders, conversations, contacts } from '../../db/schema.js';
+import { legalsurfOrders, conversations, contacts } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
 
 export async function stubRoutes(app: FastifyInstance) {
-  app.get('/appointments', async (req) => {
-    requireCan(req, 'inbox:view');
-    return db.select().from(appointments).orderBy(desc(appointments.scheduledAt));
-  });
-
   app.get('/legalsurf/orders', async (req) => {
     requireCan(req, 'inbox:view');
     return db.select().from(legalsurfOrders).orderBy(desc(legalsurfOrders.createdAt));

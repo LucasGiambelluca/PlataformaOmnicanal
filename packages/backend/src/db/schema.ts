@@ -17,6 +17,7 @@ export const msgDirEnum = pgEnum('msg_dir', MSG_DIR);
 export const msgTypeEnum = pgEnum('msg_type', MSG_TYPE);
 export const msgStatusEnum = pgEnum('msg_status', MSG_STATUS);
 export const handoffActionEnum = pgEnum('handoff_action', HANDOFF_ACTION);
+export const apptStatusEnum = pgEnum('appt_status', ['pendiente', 'confirmada', 'cancelada', 'realizada', 'no_show']);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -27,6 +28,7 @@ export const users = pgTable('users', {
   phone: text('phone'),
   office: officeEnum('office'),
   active: boolean('active').notNull().default(true),
+  slotDurationMin: integer('slot_duration_min').notNull().default(30),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 }, (t) => ({ emailIdx: uniqueIndex('users_email_idx').on(t.email).where(sql`${t.deletedAt} IS NULL`) }));
@@ -121,13 +123,28 @@ export const appointments = pgTable('appointments', {
   id: uuid('id').defaultRandom().primaryKey(),
   conversationId: uuid('conversation_id').references(() => conversations.id),
   contactId: uuid('contact_id').notNull().references(() => contacts.id),
-  office: officeEnum('office').notNull(),
   agentId: uuid('agent_id').references(() => users.id),
+  office: officeEnum('office').notNull(),
   scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
-  status: text('status').notNull().default('pendiente'),
-  googleEventId: text('google_event_id'),
+  durationMin: integer('duration_min').notNull().default(30),
+  status: apptStatusEnum('status').notNull().default('pendiente'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  canceledAt: timestamp('canceled_at', { withTimezone: true }),
 });
+
+export const agentAvailability = pgTable('agent_availability', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  agentId: uuid('agent_id').notNull().references(() => users.id),
+  weekday: integer('weekday').notNull(),
+  startMin: integer('start_min').notNull(),
+  endMin: integer('end_min').notNull(),
+}, (t) => ({ agentIdx: index('avail_agent_idx').on(t.agentId) }));
+
+export const materiaAbogado = pgTable('materia_abogado', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  materia: materiaEnum('materia').notNull(),
+  agentId: uuid('agent_id').notNull().references(() => users.id),
+}, (t) => ({ uniq: uniqueIndex('materia_abogado_idx').on(t.materia, t.agentId) }));
 
 export const legalsurfOrders = pgTable('legalsurf_orders', {
   id: uuid('id').defaultRandom().primaryKey(),

@@ -1,12 +1,12 @@
 import { sql, db } from './client.js';
-import { users, contacts, channelIdentities, conversations, messages, intakeForms, offices, flows } from './schema.js';
+import { users, contacts, channelIdentities, conversations, messages, intakeForms, offices, flows, agentAvailability } from './schema.js';
 import { hashPassword } from '../core/auth/password.js';
 import type { Channel, Materia } from '@pys/shared';
 import { eq } from 'drizzle-orm';
 import { DEFAULT_FLOW_NODES, DEFAULT_FLOW_EDGES, DEFAULT_FLOW_TRIGGER } from './flows/default-flow.js';
 
 async function main() {
-  await sql`TRUNCATE TABLE handoff_events, messages, intake_forms, appointments, legalsurf_orders, conversations, channel_identities, contacts, users, offices RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE TABLE agent_availability, materia_abogado, handoff_events, messages, intake_forms, appointments, legalsurf_orders, conversations, channel_identities, contacts, users, offices RESTART IDENTITY CASCADE`;
 
   await db.insert(offices).values([
     { code: 'caba', nombre: 'CABA', direccion: 'Av. Corrientes 1234' },
@@ -26,6 +26,11 @@ async function main() {
     { role: 'agente', nombre: 'Lara', email: 'lara@pys.com', passwordHash: pwd, office: 'videollamada', phone: '+5491150000006' },
   ]).returning({ id: users.id, role: users.role });
   const firstAgentId = insertedUsers.find((u) => u.role === 'agente')!.id;
+
+  const agentIds = insertedUsers.filter((u) => u.role === 'agente').map((u) => u.id);
+  const availRows = agentIds.flatMap((agentId) =>
+    [1, 2, 3, 4, 5].map((weekday) => ({ agentId, weekday, startMin: 540, endMin: 1080 })));
+  if (availRows.length) await db.insert(agentAvailability).values(availRows);
 
   const channels: Channel[] = ['whatsapp', 'instagram', 'messenger', 'tiktok'];
   const materias: Materia[] = ['transito', 'jubilaciones', 'art', 'despidos', 'multas', 'veraz', 'pension', 'general'];

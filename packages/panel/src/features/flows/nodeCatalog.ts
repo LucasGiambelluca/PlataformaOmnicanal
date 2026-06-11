@@ -19,6 +19,7 @@ export const NODE_CATALOG: NodeMeta[] = [
   { type: 'setFollowUp', label: 'Set Seguimiento', category: 'Legal', defaultData: { followUp: 'interesado' } },
   { type: 'setState', label: 'Set Estado', category: 'Legal', defaultData: { state: 'calificando' } },
   { type: 'handoff', label: 'Derivar a humano', category: 'Legal', defaultData: { reason: '' } },
+  { type: 'agendarCita', label: 'Agendar cita', category: 'Legal', defaultData: { daysAhead: 14, slotsToOffer: 5 } },
   { type: 'close', label: 'Cerrar', category: 'Cierre', defaultData: {} },
   { type: 'aiAgent', label: 'Agente IA (clasificador)', category: 'IA', defaultData: {} },
   { type: 'aiOrchestrator', label: 'Agente orquestador', category: 'IA', defaultData: { apiKey: '', model: 'gpt-4o', systemPrompt: '', intents: [], outputVar: 'intent', temperature: 0 } },

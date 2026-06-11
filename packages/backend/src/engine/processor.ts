@@ -1,7 +1,7 @@
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, ne } from 'drizzle-orm';
 import type { Conversation as ConvDTO, Message as MsgDTO } from '@pys/shared';
 import { db } from '../db/client.js';
-import { conversations, messages, channelIdentities } from '../db/schema.js';
+import { conversations, messages, channelIdentities, appointments } from '../db/schema.js';
 import { bus } from '../core/events.js';
 import { enqueueOutbound } from '../core/queue.js';
 import { canTransition } from './machine.js';
@@ -63,6 +63,30 @@ export async function step(convId: string, policy: Policy = stubPolicy): Promise
       case 'setViabilidad': patch.viabilidad = a.viabilidad; break;
       case 'setFollowUp': patch.followUp = a.followUp; break;
       case 'handoff': patch.status = 'abierta_humano'; break;
+      case 'bookSlot': {
+        if (a.agentId) {
+          // Anti doble-booking por SOLAPAMIENTO de intervalo (no igualdad exacta de inicio):
+          // dos turnos de distinto inicio pero solapados deben rechazarse.
+          const newStart = new Date(a.scheduledAt).getTime();
+          const newEnd = newStart + a.durationMin * 60000;
+          const existing = await db.select().from(appointments).where(and(
+            eq(appointments.agentId, a.agentId),
+            ne(appointments.status, 'cancelada'),
+          ));
+          const overlap = existing.some((e) => {
+            const s = e.scheduledAt.getTime();
+            return s < newEnd && newStart < s + e.durationMin * 60000;
+          });
+          if (overlap) break;
+        }
+        await db.insert(appointments).values({
+          conversationId: convId, contactId: conv.contactId, agentId: a.agentId,
+          office: a.office, scheduledAt: new Date(a.scheduledAt), durationMin: a.durationMin, status: 'pendiente',
+        });
+        patch.status = 'agendada';
+        if (a.agentId) patch.assignedAgentId = a.agentId;
+        break;
+      }
       case 'close': patch.status = 'cerrada'; patch.closedAt = new Date(); break;
     }
   }

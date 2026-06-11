@@ -43,6 +43,13 @@
       "when": 1781123193123,
       "tag": "0005_faulty_hairball",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1781500000000,
+      "tag": "0006_agenda_schema",
+      "breakpoints": true
     }
   ]
 }
