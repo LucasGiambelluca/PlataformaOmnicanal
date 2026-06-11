@@ -45,7 +45,7 @@ export const agendarCitaExec: NodeExecutor = {
       return { actions: [{ kind: 'reply', text: 'No te entendí. Respondé con el número del turno (por ejemplo, 1).' }], waitForInput: true };
     }
     const chosen = offered[n - 1]!;
-    const book: Action = { kind: 'bookSlot', agentId: chosen.agentId, office: chosen.office, scheduledAt: chosen.scheduledAt, durationMin: 30 };
+    const book: Action = { kind: 'bookSlot', agentId: chosen.agentId, office: chosen.office, scheduledAt: chosen.scheduledAt, durationMin: chosen.durationMin };
     const confirmText = `¡Listo! Te agendé para ${fmt(chosen)}. Te esperamos.`;
     return { actions: [book, { kind: 'reply', text: confirmText }] };
   },

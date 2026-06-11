@@ -3,7 +3,7 @@ import type { Materia, Office } from '@pys/shared';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 
-export interface Slot { agentId: string; agentNombre: string; office: Office; scheduledAt: string /* ISO UTC */ }
+export interface Slot { agentId: string; agentNombre: string; office: Office; scheduledAt: string /* ISO UTC */; durationMin: number }
 export interface FindSlotsInput { materia: Materia | null; daysAhead?: number; limit?: number }
 
 export interface SchedulingAgent { id: string; nombre: string; office: Office; slotDurationMin: number }
@@ -42,7 +42,7 @@ export function findSlots(input: FindSlotsInput, data: SchedulingData, now: Date
           const end = start.plus({ minutes: agent.slotDurationMin });
           const overlap = taken.some((t) => t.agentId === agent.id && t.start < end && start < t.end);
           if (overlap) continue;
-          out.push({ agentId: agent.id, agentNombre: agent.nombre, office: agent.office, scheduledAt: start.toUTC().toISO()! });
+          out.push({ agentId: agent.id, agentNombre: agent.nombre, office: agent.office, scheduledAt: start.toUTC().toISO()!, durationMin: agent.slotDurationMin });
         }
       }
     }

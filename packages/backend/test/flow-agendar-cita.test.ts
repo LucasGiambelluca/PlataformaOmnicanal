@@ -9,8 +9,8 @@ function node(data: Record<string, unknown> = { daysAhead: 14, slotsToOffer: 5 }
   return { id: 'n', type: 'agendarCita' as FlowNode['type'], data, position: { x: 0, y: 0 } };
 }
 const SLOTS: Slot[] = [
-  { agentId: 'a1', agentNombre: 'Ana', office: 'caba', scheduledAt: '2026-06-22T13:00:00.000Z' },
-  { agentId: 'a2', agentNombre: 'Beto', office: 'quilmes', scheduledAt: '2026-06-22T14:00:00.000Z' },
+  { agentId: 'a1', agentNombre: 'Ana', office: 'caba', scheduledAt: '2026-06-22T13:00:00.000Z', durationMin: 30 },
+  { agentId: 'a2', agentNombre: 'Beto', office: 'quilmes', scheduledAt: '2026-06-22T14:00:00.000Z', durationMin: 60 },
 ];
 function ctx(over: Partial<ExecutorContext>): ExecutorContext {
   return { context: {}, input: '', conversation: conv, resuming: false,
@@ -33,9 +33,10 @@ describe('agendarCitaExec', () => {
 
   it('resume válido ("2") → Action bookSlot con el slot elegido + reply', async () => {
     const r = await agendarCitaExec.run(node(), ctx({ resuming: true, input: '2', context: { offeredSlots: SLOTS } }));
-    const book = r.actions!.find((a) => a.kind === 'bookSlot') as { kind: string; agentId: string; scheduledAt: string };
+    const book = r.actions!.find((a) => a.kind === 'bookSlot') as { kind: string; agentId: string; scheduledAt: string; durationMin: number };
     expect(book.agentId).toBe('a2');
     expect(book.scheduledAt).toBe('2026-06-22T14:00:00.000Z');
+    expect(book.durationMin).toBe(60); // toma la duración real del slot, no un fijo
     expect(r.waitForInput).toBeFalsy();
   });
 

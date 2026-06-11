@@ -65,12 +65,19 @@ export async function step(convId: string, policy: Policy = stubPolicy): Promise
       case 'handoff': patch.status = 'abierta_humano'; break;
       case 'bookSlot': {
         if (a.agentId) {
-          const clash = await db.select().from(appointments).where(and(
+          // Anti doble-booking por SOLAPAMIENTO de intervalo (no igualdad exacta de inicio):
+          // dos turnos de distinto inicio pero solapados deben rechazarse.
+          const newStart = new Date(a.scheduledAt).getTime();
+          const newEnd = newStart + a.durationMin * 60000;
+          const existing = await db.select().from(appointments).where(and(
             eq(appointments.agentId, a.agentId),
-            eq(appointments.scheduledAt, new Date(a.scheduledAt)),
             ne(appointments.status, 'cancelada'),
           ));
-          if (clash.length) break;
+          const overlap = existing.some((e) => {
+            const s = e.scheduledAt.getTime();
+            return s < newEnd && newStart < s + e.durationMin * 60000;
+          });
+          if (overlap) break;
         }
         await db.insert(appointments).values({
           conversationId: convId, contactId: conv.contactId, agentId: a.agentId,

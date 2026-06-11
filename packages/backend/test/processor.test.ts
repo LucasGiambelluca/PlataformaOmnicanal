@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db/client.js';
-import { contacts, channelIdentities, conversations, messages, appointments } from '../src/db/schema.js';
+import { contacts, channelIdentities, conversations, messages, appointments, users } from '../src/db/schema.js';
 import { resetDb } from './helpers/db.js';
 import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
@@ -79,5 +79,21 @@ describe('processor.step', () => {
     expect(appts[0]!.scheduledAt.toISOString()).toBe(slotIso);
     const [c] = await db.select().from(conversations).where(eq(conversations.id, convId));
     expect(c!.status).toBe('agendada');
+  });
+  it('bookSlot NO duplica si el slot del abogado se solapa con una cita existente', async () => {
+    const { convId } = await seedBotConversation();
+    const [agent] = await db.insert(users).values({ role: 'agente', nombre: 'Ana', email: 'ana.clash@pys.com', passwordHash: 'x' }).returning();
+    const [c2] = await db.insert(contacts).values({ displayName: 'Otro' }).returning();
+    // cita existente 13:00-14:00 (60 min)
+    await db.insert(appointments).values({ contactId: c2!.id, agentId: agent!.id, office: 'caba', scheduledAt: new Date('2026-06-22T13:00:00.000Z'), durationMin: 60, status: 'pendiente' });
+    // intento agendar el mismo abogado 13:30 (30 min) → solapa → NO debe insertar
+    const policy = { decide: async () => ({ actions: [
+      { kind: 'bookSlot', agentId: agent!.id, office: 'caba', scheduledAt: '2026-06-22T13:30:00.000Z', durationMin: 30 },
+    ] }) };
+    await step(convId, policy as never);
+    const appts = await db.select().from(appointments).where(eq(appointments.agentId, agent!.id));
+    expect(appts.length).toBe(1); // solo la pre-existente
+    const [conv] = await db.select().from(conversations).where(eq(conversations.id, convId));
+    expect(conv!.status).not.toBe('agendada');
   });
 });
