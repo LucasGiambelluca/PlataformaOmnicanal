@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { eq, and, ne } from 'drizzle-orm';
+import { eq, and, ne, desc } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { legalsurfOrders, conversations, contacts } from '../../db/schema.js';
 import { requireCan } from '../../core/auth/middleware.js';
