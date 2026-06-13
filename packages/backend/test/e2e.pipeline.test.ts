@@ -9,6 +9,7 @@ import { redis } from '../src/core/redis.js';
 import { closeQueues } from '../src/core/queue.js';
 import { startWorkers, stopWorkers } from '../src/workers/runtime.js';
 import { stubPolicy } from '../src/engine/stub-policy.js';
+import { createConnection } from '../src/channels/connections.js';
 
 async function clearDedup() {
   const keys = await redis.keys('dedup:*');
@@ -21,7 +22,14 @@ let workers: Awaited<ReturnType<typeof startWorkers>>;
 // no la IA. Sin esto, OPENAI_API_KEY en el entorno activaría aiPolicy (no determinista).
 beforeAll(async () => { app = await buildApp(); await app.ready(); workers = startWorkers(stubPolicy); });
 afterAll(async () => { await stopWorkers(workers); await app.close(); await redis.quit(); await closeQueues(); });
-beforeEach(async () => { await resetDb(); await clearDedup(); });
+beforeEach(async () => {
+  await resetDb();
+  await clearDedup();
+  // El router B1 descarta mensajes sin conexión activa. wa() no incluye
+  // metadata.phone_number_id → recipientKey = '' → fallback a única conexión activa.
+  // Creamos esa única conexión aquí para que el ruteo funcione.
+  await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'E2E', creds: { phoneNumberId: 'E2E_PNID', accessToken: 't', verifyToken: 'v', appSecret: 's' }, isActive: true, flowId: null });
+});
 
 function wa(user: string, text: string) {
   const id = `wamid-${user}-${text.length}-${Date.now()}`;
