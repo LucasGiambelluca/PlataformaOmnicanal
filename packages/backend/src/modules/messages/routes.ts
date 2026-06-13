@@ -36,7 +36,7 @@ export async function messagesRoutes(app: FastifyInstance) {
     bus.publish({ type: 'message:new', conversationId: id, message: m as never });
     try {
       const [ci] = await db.select().from(channelIdentities).where(eq(channelIdentities.id, conv.channelIdentityId));
-      if (ci) await enqueueOutbound({ messageId: m!.id, channel: conv.channel, externalUserId: ci.externalId, text: body });
+      if (ci) await enqueueOutbound({ messageId: m!.id, connectionId: conv.connectionId, channel: conv.channel, externalUserId: ci.externalId, text: body });
       await scheduleStale(conv.id);
     } catch (err) { app.log.error(err); }
     return reply.code(201).send(m);
