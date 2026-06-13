@@ -12,6 +12,7 @@ import { createFlowPolicy } from '../src/engine/flow/flow-policy.js';
 import { DrizzleFlowDataSource } from '../src/engine/flow/drizzle-data-source.js';
 import { registerExecutors } from '../src/engine/flow/bootstrap.js';
 import { DEFAULT_FLOW_NODES, DEFAULT_FLOW_EDGES, DEFAULT_FLOW_TRIGGER } from '../src/db/flows/default-flow.js';
+import { createConnection } from '../src/channels/connections.js';
 
 let app: FastifyInstance;
 let workers: Awaited<ReturnType<typeof startWorkers>>;
@@ -35,7 +36,15 @@ beforeAll(async () => {
   workers = startWorkers(createFlowPolicy(new DrizzleFlowDataSource()));
 });
 afterAll(async () => { await stopWorkers(workers); await app.close(); await redis.quit(); await closeQueues(); });
-beforeEach(async () => { await resetDb(); await clearDedup(); await seedDefaultFlow(); });
+beforeEach(async () => {
+  await resetDb();
+  await clearDedup();
+  await seedDefaultFlow();
+  // El router multi-conexión descarta mensajes sin conexión activa para el recipientKey.
+  // wa() no incluye metadata.phone_number_id → recipientKey = '' → el router cae al
+  // fallback "única conexión activa del canal". Creamos esa conexión aquí.
+  await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'E2E', creds: { phoneNumberId: 'E2E_PNID', accessToken: 't', verifyToken: 'v', appSecret: 's' }, isActive: true, flowId: null });
+});
 
 describe('e2e flujo default (paridad stub)', () => {
   it('camino feliz: saluda, califica, ofrece cita y handoff', async () => {
