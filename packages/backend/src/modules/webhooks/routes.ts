@@ -82,7 +82,8 @@ export async function webhookRoutes(app: FastifyInstance) {
 
     if (config.channelsVerifySignature && channel !== 'tiktok') {
       const [recipientKey] = adapter.recipientKeys({ body: req.body, headers: req.headers as Record<string, string | undefined> });
-      const conn = recipientKey ? await getConnectionByIdentityKey(recipientKey) : undefined;
+      const found = recipientKey ? await getConnectionByIdentityKey(recipientKey) : undefined;
+      const conn = found?.isActive ? found : undefined;
       const creds = conn ? (await getCredsByConnection(conn.id) as { appSecret?: string } | null) : null;
       const secret = creds?.appSecret ?? config.metaAppSecret;
       const ok = verifyMetaSignature(req.rawBody ?? Buffer.alloc(0), req.headers['x-hub-signature-256'] as string | undefined, secret);
