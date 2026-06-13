@@ -65,5 +65,7 @@ describe('connections service (multi-conexión)', () => {
   it('deriveIdentityKey por canal/provider', () => {
     expect(deriveIdentityKey('whatsapp', 'cloud_api', wa({ phoneNumberId: 'p' }))).toBe('p');
     expect(deriveIdentityKey('messenger', 'meta', { pageAccessToken: 't', pageId: 'PG', verifyToken: 'v', appSecret: 's' })).toBe('PG');
+    expect(() => deriveIdentityKey('whatsapp', 'evolution', wa())).toThrow();
+    expect(() => deriveIdentityKey('instagram', 'cloud_api', { pageAccessToken: 't', pageId: 'PG', verifyToken: 'v', appSecret: 's' })).toThrow();
   });
 });

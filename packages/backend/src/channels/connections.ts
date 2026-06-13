@@ -8,9 +8,9 @@ type Row = typeof channelConnections.$inferSelect;
 
 export function deriveIdentityKey(channel: Channel, provider: Provider, creds: ChannelCreds): string {
   if (channel === 'whatsapp' && provider === 'cloud_api') return (creds as WhatsappCreds).phoneNumberId;
-  if (channel === 'instagram' || channel === 'messenger') return (creds as MetaCreds).pageId;
-  if (channel === 'tiktok') return (creds as TiktokCreds).appKey;
-  throw new Error(`No se puede derivar identityKey para ${channel}/${provider} (¿Evolution? va en B2)`);
+  if ((channel === 'instagram' || channel === 'messenger') && provider === 'meta') return (creds as MetaCreds).pageId;
+  if (channel === 'tiktok' && provider === 'tiktok') return (creds as TiktokCreds).appKey;
+  throw new Error(`No se puede derivar identityKey para ${channel}/${provider} (combinación inválida o Evolution → B2)`);
 }
 
 function toStatus(r: Row): ConnectionStatus {
@@ -42,7 +42,8 @@ export async function getCredsByConnection(id: string): Promise<ChannelCreds | n
 export async function findByVerifyToken(channel: Channel, token: string): Promise<Row | undefined> {
   const rows = await db.select().from(channelConnections).where(eq(channelConnections.channel, channel));
   for (const r of rows) {
-    try { if ((decryptJson(r.credentialsEnc) as { verifyToken?: string }).verifyToken === token) return r; } catch { /* ignora filas corruptas */ }
+    try { if ((decryptJson(r.credentialsEnc) as { verifyToken?: string }).verifyToken === token) return r; }
+    catch (err) { console.warn(`findByVerifyToken: no se pudo descifrar la conexión ${r.id}`, err); }
   }
   return undefined;
 }
@@ -54,7 +55,8 @@ export async function createConnection(input: { channel: Channel; provider: Prov
     channel: input.channel, provider: input.provider, label: input.label,
     identityKey, credentialsEnc, isActive: input.isActive, flowId: input.flowId,
   }).returning();
-  return row!;
+  if (!row) throw new Error('createConnection: el insert no devolvió fila');
+  return row;
 }
 
 export async function updateConnection(id: string, patch: { label?: string; isActive?: boolean; flowId?: string | null; creds?: ChannelCreds }): Promise<Row | undefined> {
