@@ -14,7 +14,7 @@ function arg(name: string, def?: string): string | undefined {
 }
 const has = (name: string) => process.argv.includes(`--${name}`);
 
-function buildPayload(channel: string, user: string, text: string) {
+function buildPayload(channel: string, user: string, text: string, phoneNumberId?: string) {
   const id = `${channel}-${user}-${Date.now()}-${Math.floor(performance.now())}`;
   if (channel === 'whatsapp') {
     return {
@@ -23,6 +23,9 @@ function buildPayload(channel: string, user: string, text: string) {
           changes: [
             {
               value: {
+                // Incluir phone_number_id permite al router B1 rutear por identityKey.
+                // Si se omite, el router cae al fallback "única conexión activa del canal".
+                ...(phoneNumberId ? { metadata: { phone_number_id: phoneNumberId } } : {}),
                 contacts: [{ profile: { name: user }, wa_id: user }],
                 messages: [
                   {
@@ -69,11 +72,11 @@ function buildPayload(channel: string, user: string, text: string) {
   };
 }
 
-async function postOne(channel: string, user: string, text: string) {
+async function postOne(channel: string, user: string, text: string, phoneNumberId?: string) {
   const res = await fetch(`${BASE}/webhooks/${channel}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(buildPayload(channel, user, text)),
+    body: JSON.stringify(buildPayload(channel, user, text, phoneNumberId)),
   });
   console.log(`→ ${channel} ${user}: "${text}" (${res.status})`);
 }
@@ -82,13 +85,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   const channel = arg('channel', 'whatsapp');
   const user = arg('user', `sim-${channel}-1`);
+  const phoneNumberId = arg('phone-number-id');
   const scriptName = arg('script');
   if (scriptName !== undefined) {
     const turns: string[] = JSON.parse(
       readFileSync(join(__dirname, 'scripts', `${scriptName}.json`), 'utf8'),
     ) as string[];
     for (const t of turns) {
-      await postOne(channel, user, t);
+      await postOne(channel, user, t, phoneNumberId);
       await sleep(8000);
     }
     return;
@@ -99,12 +103,12 @@ async function main() {
     let i = 0;
     setInterval(() => {
       const frase = frases[i % frases.length] ?? frases[0] ?? '';
-      void postOne(channel, `${user}-${i % 3}`, frase);
+      void postOne(channel, `${user}-${i % 3}`, frase, phoneNumberId);
       i += 1;
     }, interval);
     console.log('stream corriendo (Ctrl-C para parar)');
     return;
   }
-  await postOne(channel, user, arg('text', 'hola'));
+  await postOne(channel, user, arg('text', 'hola'), phoneNumberId);
 }
 void main();
