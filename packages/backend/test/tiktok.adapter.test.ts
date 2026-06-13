@@ -9,8 +9,9 @@ describe('tiktokAdapter', () => {
     expect(out[0]).toMatchObject({ channel: 'tiktok', externalUserId: 'tt-user-1', handle: 'usuario_tt', providerMessageId: 'tt-msg-1', text: 'Tengo una multa de tránsito', type: 'text' });
   });
   it('registry resuelve los 4 canales', () => {
-    for (const ch of ['whatsapp', 'messenger', 'instagram', 'tiktok'] as const) {
-      expect(getAdapter(ch).channel).toBe(ch);
-    }
+    expect(getAdapter('whatsapp', 'cloud_api').channel).toBe('whatsapp');
+    expect(getAdapter('messenger', 'meta').channel).toBe('messenger');
+    expect(getAdapter('instagram', 'meta').channel).toBe('instagram');
+    expect(getAdapter('tiktok', 'tiktok').channel).toBe('tiktok');
   });
 });
