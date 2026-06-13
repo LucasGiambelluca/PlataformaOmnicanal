@@ -16,11 +16,12 @@ export const tiktokAdapter: ChannelAdapter = {
     const u = body.data?.user;
     if (!m || !u) return [];
     return [{
-      channel: 'tiktok', externalUserId: u.open_id, handle: u.nickname ?? null,
+      channel: 'tiktok', recipientKey: '', externalUserId: u.open_id, handle: u.nickname ?? null,
       providerMessageId: m.id, timestamp: m.create_time * 1000, type: TYPE_MAP[m.type] ?? 'text',
       text: m.content ?? null, mediaUrl: m.media_url ?? null,
     }];
   },
+  recipientKeys(_req: WebhookReq): string[] { return []; },
   async send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult> {
     if (!creds) return simSend(msg);
     return { ok: false, providerMessageId: null, error: 'TikTok send no implementado (stub)' };

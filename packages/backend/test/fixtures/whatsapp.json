@@ -5,6 +5,7 @@
     "changes": [{
       "field": "messages",
       "value": {
+        "metadata": { "display_phone_number": "549110000000", "phone_number_id": "PNID_FIX" },
         "messaging_product": "whatsapp",
         "contacts": [{ "profile": { "name": "María González" }, "wa_id": "5491150000001" }],
         "messages": [{

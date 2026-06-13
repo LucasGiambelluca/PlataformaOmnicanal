@@ -4,7 +4,7 @@ import { config } from '../core/config.js';
 import { simSend } from './sim-transport.js';
 
 interface MetaMsg { sender: { id: string }; timestamp: number; message?: { mid: string; text?: string; attachments?: { type: string; payload?: { url?: string } }[] } }
-interface MetaBody { entry?: { messaging?: MetaMsg[] }[] }
+interface MetaBody { entry?: { id?: string; messaging?: MetaMsg[] }[] }
 
 export function makeMetaAdapter(channel: Channel): ChannelAdapter {
   return {
@@ -17,17 +17,24 @@ export function makeMetaAdapter(channel: Channel): ChannelAdapter {
       const body = req.body as MetaBody;
       const out: NormalizedInbound[] = [];
       for (const entry of body.entry ?? []) {
+        const recipientKey = entry.id ?? '';
         for (const m of entry.messaging ?? []) {
           if (!m.message) continue;
           const att = m.message.attachments?.[0];
           const type = att ? (att.type === 'image' ? 'image' : att.type === 'audio' ? 'audio' : 'file') : 'text';
           out.push({
-            channel, externalUserId: m.sender.id, handle: null, providerMessageId: m.message.mid,
+            channel, recipientKey, externalUserId: m.sender.id, handle: null, providerMessageId: m.message.mid,
             timestamp: m.timestamp, type, text: m.message.text ?? null, mediaUrl: att?.payload?.url ?? null,
           });
         }
       }
       return out;
+    },
+    recipientKeys(req: WebhookReq): string[] {
+      const body = req.body as MetaBody;
+      const keys = new Set<string>();
+      for (const entry of body.entry ?? []) if (entry.id) keys.add(entry.id);
+      return [...keys];
     },
     async send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult> {
       if (!creds) return simSend(msg);

@@ -2,8 +2,8 @@ import type { Channel, FlowDefinition } from '@pys/shared';
 import type { ExecutionState } from './types.js';
 
 export interface FlowDataSource {
-  /** Flujo activo del canal; si no hay, cae al flujo isDefault (global, sin importar canal). */
-  findActiveFlow(channel: Channel): Promise<FlowDefinition | null>;
+  /** Flujo del número: si la conexión tiene flowId activo lo usa; si no, cae al default del canal (o isDefault global). */
+  findActiveFlow(connectionId: string | null, channel: Channel, flowId: string | null): Promise<FlowDefinition | null>;
   getOrCreateExecution(conversationId: string, flowId: string): Promise<ExecutionState>;
   saveExecution(conversationId: string, state: ExecutionState): Promise<void>;
 }
@@ -16,7 +16,11 @@ export class InMemoryFlowDataSource implements FlowDataSource {
   private execs = new Map<string, ExecutionState>();
   constructor(private flows: FlowDefinition[] = []) {}
 
-  async findActiveFlow(channel: Channel): Promise<FlowDefinition | null> {
+  async findActiveFlow(_connectionId: string | null, channel: Channel, flowId: string | null): Promise<FlowDefinition | null> {
+    if (flowId) {
+      const assigned = this.flows.find((f) => f.id === flowId && f.isActive);
+      if (assigned) return assigned;
+    }
     const byChannel = this.flows.find((f) => f.isActive && f.trigger.channel === channel);
     if (byChannel) return byChannel;
     return this.flows.find((f) => f.isDefault) ?? null;

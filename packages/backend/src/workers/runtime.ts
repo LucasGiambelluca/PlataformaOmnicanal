@@ -6,7 +6,7 @@ import { conversations, messages } from '../db/schema.js';
 import { bus } from '../core/events.js';
 import { step } from '../engine/processor.js';
 import { getAdapter } from '../channels/registry.js';
-import { getActiveCreds } from '../channels/connections.js';
+import { getConnectionById, getCredsByConnection } from '../channels/connections.js';
 import { config } from '../core/config.js';
 import { stubPolicy } from '../engine/stub-policy.js';
 import { createAiPolicy } from '../engine/ai-policy.js';
@@ -16,7 +16,7 @@ import { DrizzleFlowDataSource } from '../engine/flow/drizzle-data-source.js';
 import { registerExecutors } from '../engine/flow/bootstrap.js';
 import { DrizzleSchedulingPort } from '../scheduling/drizzle-scheduling.js';
 import type { Policy } from '../engine/policy.js';
-import type { Channel } from '@pys/shared';
+import type { Channel, Provider } from '@pys/shared';
 
 export interface Workers { ingest: Worker; outbound: Worker; scheduler: Worker; }
 
@@ -30,21 +30,36 @@ function selectPolicy(): Policy {
   return config.aiEnabled ? createAiPolicy(createOpenAiClient()) : stubPolicy;
 }
 
+export interface OutboundJob { messageId: string; connectionId: string | null; channel: Channel; externalUserId: string; text: string }
+
+export async function runOutbound(data: OutboundJob): Promise<void> {
+  const { messageId, connectionId, channel, externalUserId, text } = data;
+  const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
+  if (!m || m.status === 'delivered' || m.status === 'read') return;
+
+  let provider: Provider = channel === 'whatsapp' ? 'cloud_api' : channel === 'tiktok' ? 'tiktok' : 'meta';
+  let creds = undefined;
+  if (!config.channelsSim && connectionId) {
+    const conn = await getConnectionById(connectionId);
+    if (conn && conn.isActive) {
+      provider = conn.provider;
+      creds = (await getCredsByConnection(connectionId)) ?? undefined;
+    }
+  }
+  const res = await getAdapter(channel, provider).send({ channel, externalUserId, text }, creds);
+  if (!res.ok) throw new Error(res.error ?? 'send failed');
+  await db.update(messages).set({ status: 'delivered', externalId: res.providerMessageId }).where(eq(messages.id, messageId));
+  const [upd] = await db.select().from(messages).where(eq(messages.id, messageId));
+  bus.publish({ type: 'message:new', conversationId: m.conversationId, message: upd as never });
+}
+
 export function startWorkers(policy: Policy = selectPolicy()): Workers {
   const ingest = new Worker('ingest', async (job) => {
     await step(job.data.convId as string, policy);
   }, { connection: bullConnection });
 
   const outbound = new Worker('outbound', async (job) => {
-    const { messageId, channel, externalUserId, text } = job.data as { messageId: string; channel: Channel; externalUserId: string; text: string };
-    const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
-    if (!m || m.status === 'delivered' || m.status === 'read') return;
-    const creds = config.channelsSim ? undefined : (await getActiveCreds(channel)) ?? undefined;
-    const res = await getAdapter(channel).send({ channel, externalUserId, text }, creds);
-    if (!res.ok) throw new Error(res.error ?? 'send failed');
-    await db.update(messages).set({ status: 'delivered', externalId: res.providerMessageId }).where(eq(messages.id, messageId));
-    const [upd] = await db.select().from(messages).where(eq(messages.id, messageId));
-    bus.publish({ type: 'message:new', conversationId: m.conversationId, message: upd as never });
+    await runOutbound(job.data as OutboundJob);
   }, { connection: bullConnection });
 
   outbound.on('failed', async (job) => {

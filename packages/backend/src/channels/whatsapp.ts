@@ -6,7 +6,7 @@ import { simSend } from './sim-transport.js';
 const TYPE_MAP: Record<string, MsgType> = { text: 'text', audio: 'audio', image: 'image', document: 'file', video: 'file', sticker: 'image' };
 
 interface WaMessage { from: string; id: string; timestamp: string; type: string; text?: { body: string }; image?: { id: string; caption?: string }; audio?: { id: string }; document?: { id: string; caption?: string } }
-interface WaValue { contacts?: { profile?: { name?: string }; wa_id: string }[]; messages?: WaMessage[] }
+interface WaValue { metadata?: { phone_number_id?: string }; contacts?: { profile?: { name?: string }; wa_id: string }[]; messages?: WaMessage[] }
 interface WaBody { entry?: { changes?: { value?: WaValue }[] }[] }
 
 export const whatsappAdapter: ChannelAdapter = {
@@ -23,13 +23,14 @@ export const whatsappAdapter: ChannelAdapter = {
     for (const entry of body.entry ?? []) {
       for (const change of entry.changes ?? []) {
         const value = change.value;
+        const recipientKey = value?.metadata?.phone_number_id ?? '';
         const nameByWaId = new Map((value?.contacts ?? []).map((c) => [c.wa_id, c.profile?.name ?? null]));
         for (const m of value?.messages ?? []) {
           const type = TYPE_MAP[m.type] ?? 'text';
           const text = m.text?.body ?? m.image?.caption ?? m.document?.caption ?? null;
           const mediaId = m.image?.id ?? m.audio?.id ?? m.document?.id ?? null;
           out.push({
-            channel: 'whatsapp', externalUserId: m.from, handle: nameByWaId.get(m.from) ?? null,
+            channel: 'whatsapp', recipientKey, externalUserId: m.from, handle: nameByWaId.get(m.from) ?? null,
             providerMessageId: m.id, timestamp: Number(m.timestamp) * 1000, type,
             text, mediaUrl: mediaId,
           });
@@ -37,6 +38,14 @@ export const whatsappAdapter: ChannelAdapter = {
       }
     }
     return out;
+  },
+  recipientKeys(req: WebhookReq): string[] {
+    const body = req.body as WaBody;
+    const keys = new Set<string>();
+    for (const entry of body.entry ?? [])
+      for (const change of entry.changes ?? [])
+        if (change.value?.metadata?.phone_number_id) keys.add(change.value.metadata.phone_number_id);
+    return [...keys];
   },
   async send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult> {
     if (!creds) return simSend(msg);

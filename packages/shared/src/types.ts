@@ -17,7 +17,7 @@ export interface ChannelIdentity {
   id: string; contactId: string; channel: Channel; externalId: string; handle: string | null;
 }
 export interface Conversation {
-  id: string; contactId: string; channelIdentityId: string; channel: Channel;
+  id: string; contactId: string; channelIdentityId: string; connectionId: string | null; channel: Channel;
   status: ConvStatus; state: ConvState; materia: Materia | null; viabilidad: Viabilidad | null;
   followUp: FollowUp | null; assignedAgentId: string | null;
   lastMessageAt: string; createdAt: string; closedAt: string | null;

@@ -21,9 +21,9 @@ describe('DrizzleFlowDataSource', () => {
       nodes: [], edges: [],
     }).returning();
     const ds = new DrizzleFlowDataSource();
-    expect((await ds.findActiveFlow('whatsapp'))?.id).toBe(f!.id);
+    expect((await ds.findActiveFlow(null, 'whatsapp', null))?.id).toBe(f!.id);
     // default es fallback global (canal sin flujo propio cae acá)
-    expect((await ds.findActiveFlow('instagram'))?.id).toBe(f!.id);
+    expect((await ds.findActiveFlow(null, 'instagram', null))?.id).toBe(f!.id);
 
     const convId = await seedConv();
     const e1 = await ds.getOrCreateExecution(convId, f!.id);
@@ -36,6 +36,6 @@ describe('DrizzleFlowDataSource', () => {
 
   it('sin flujos devuelve null', async () => {
     const ds = new DrizzleFlowDataSource();
-    expect(await ds.findActiveFlow('whatsapp')).toBe(null);
+    expect(await ds.findActiveFlow(null, 'whatsapp', null)).toBe(null);
   });
 });

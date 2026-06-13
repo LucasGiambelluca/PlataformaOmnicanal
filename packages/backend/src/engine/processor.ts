@@ -14,7 +14,7 @@ const HISTORY_LIMIT = 20;
 
 function toDto(c: typeof conversations.$inferSelect): ConvDTO {
   return {
-    id: c.id, contactId: c.contactId, channelIdentityId: c.channelIdentityId, channel: c.channel,
+    id: c.id, contactId: c.contactId, channelIdentityId: c.channelIdentityId, connectionId: c.connectionId, channel: c.channel,
     status: c.status, state: c.state, materia: c.materia, viabilidad: c.viabilidad, followUp: c.followUp,
     assignedAgentId: c.assignedAgentId, lastMessageAt: c.lastMessageAt.toISOString(),
     createdAt: c.createdAt.toISOString(), closedAt: c.closedAt?.toISOString() ?? null,
@@ -53,7 +53,7 @@ export async function step(convId: string, policy: Policy = stubPolicy): Promise
       case 'reply': {
         const [out] = await db.insert(messages).values({ conversationId: convId, direction: 'outbound_bot', type: 'text', body: a.text, status: 'sent' }).returning();
         const [ci] = await db.select().from(channelIdentities).where(eq(channelIdentities.id, conv.channelIdentityId));
-        await enqueueOutbound({ messageId: out!.id, channel: conv.channel, externalUserId: ci!.externalId, text: a.text });
+        await enqueueOutbound({ messageId: out!.id, connectionId: conv.connectionId, channel: conv.channel, externalUserId: ci!.externalId, text: a.text });
         bus.publish({ type: 'message:new', conversationId: convId, message: out as never });
         didReply = true;
         break;

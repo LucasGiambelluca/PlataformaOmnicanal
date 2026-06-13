@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { pgTable, uuid, text, boolean, timestamp, jsonb, pgEnum, uniqueIndex, index, integer } from 'drizzle-orm/pg-core';
 import {
   ROLES, CHANNELS, MATERIAS, CONV_STATUS, CONV_STATE, FOLLOW_UP, VIABILIDAD,
-  OFFICES, MSG_DIR, MSG_TYPE, MSG_STATUS, HANDOFF_ACTION,
+  OFFICES, MSG_DIR, MSG_TYPE, MSG_STATUS, HANDOFF_ACTION, PROVIDERS,
 } from '@pys/shared';
 
 export const roleEnum = pgEnum('role', ROLES);
@@ -18,6 +18,7 @@ export const msgTypeEnum = pgEnum('msg_type', MSG_TYPE);
 export const msgStatusEnum = pgEnum('msg_status', MSG_STATUS);
 export const handoffActionEnum = pgEnum('handoff_action', HANDOFF_ACTION);
 export const apptStatusEnum = pgEnum('appt_status', ['pendiente', 'confirmada', 'cancelada', 'realizada', 'no_show']);
+export const providerEnum = pgEnum('provider', PROVIDERS);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -55,6 +56,7 @@ export const conversations = pgTable('conversations', {
   id: uuid('id').defaultRandom().primaryKey(),
   contactId: uuid('contact_id').notNull().references(() => contacts.id),
   channelIdentityId: uuid('channel_identity_id').notNull().references(() => channelIdentities.id),
+  connectionId: uuid('connection_id').references(() => channelConnections.id),
   channel: channelEnum('channel').notNull(),
   status: convStatusEnum('status').notNull().default('bot'),
   state: convStateEnum('state').notNull().default('nuevo'),
@@ -68,7 +70,7 @@ export const conversations = pgTable('conversations', {
   lastBotStepAt: timestamp('last_bot_step_at', { withTimezone: true }),
 }, (t) => ({
   lastMsgIdx: index('conv_last_msg_idx').on(t.lastMessageAt),
-  convChidIdx: uniqueIndex('conv_chid_channel_idx').on(t.channelIdentityId, t.channel),
+  convConnIdx: uniqueIndex('conv_chid_conn_idx').on(t.channelIdentityId, t.connectionId),
 }));
 
 export const messages = pgTable('messages', {
@@ -185,6 +187,10 @@ export const flowExecutions = pgTable('flow_executions', {
 export const channelConnections = pgTable('channel_connections', {
   id: uuid('id').defaultRandom().primaryKey(),
   channel: channelEnum('channel').notNull(),
+  provider: providerEnum('provider').notNull().default('cloud_api'),
+  label: text('label').notNull().default(''),
+  identityKey: text('identity_key'),
+  flowId: uuid('flow_id').references(() => flows.id),
   credentialsEnc: text('credentials_enc').notNull(),
   isActive: boolean('is_active').notNull().default(false),
   lastTestAt: timestamp('last_test_at', { withTimezone: true }),
@@ -192,4 +198,4 @@ export const channelConnections = pgTable('channel_connections', {
   lastTestError: text('last_test_error'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => ({ channelIdx: uniqueIndex('chconn_channel_idx').on(t.channel) }));
+}, (t) => ({ identityIdx: uniqueIndex('chconn_identity_idx').on(t.identityKey) }));
