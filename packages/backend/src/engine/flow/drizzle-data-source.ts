@@ -15,7 +15,11 @@ function toFlowDef(row: typeof flows.$inferSelect): FlowDefinition {
 }
 
 export class DrizzleFlowDataSource implements FlowDataSource {
-  async findActiveFlow(channel: Channel): Promise<FlowDefinition | null> {
+  async findActiveFlow(_connectionId: string | null, channel: Channel, flowId: string | null): Promise<FlowDefinition | null> {
+    if (flowId) {
+      const [assigned] = await db.select().from(flows).where(and(eq(flows.id, flowId), eq(flows.isActive, true)));
+      if (assigned) return toFlowDef(assigned);
+    }
     const active = await db.select().from(flows).where(eq(flows.isActive, true));
     const byChannel = active.find((f) => (f.trigger as FlowDefinition['trigger']).channel === channel);
     if (byChannel) return toFlowDef(byChannel);

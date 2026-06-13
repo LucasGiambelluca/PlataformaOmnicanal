@@ -4,6 +4,7 @@ import type { FlowDataSource } from './data-source.js';
 import type { SchedulingPort } from './types.js';
 import { advance } from './engine.js';
 import { templates } from '../../ai/templates.js';
+import { getConnectionById } from '../../channels/connections.js';
 
 /**
  * Puente entre el seam sin estado (Policy.decide) y el engine con estado:
@@ -19,7 +20,9 @@ export function createFlowPolicy(
 ): Policy {
   return {
     async decide(ctx: PolicyContext): Promise<PolicyDecision> {
-      const flow = await dataSource.findActiveFlow(ctx.conversation.channel);
+      const connId = ctx.conversation.connectionId;
+      const conn = connId ? await getConnectionById(connId) : undefined;
+      const flow = await dataSource.findActiveFlow(connId, ctx.conversation.channel, conn?.flowId ?? null);
       if (!flow) return { actions: [] };
       const state = await dataSource.getOrCreateExecution(ctx.conversation.id, flow.id);
       const input = ctx.newMessages.map((m) => m.body).join(' ');
