@@ -62,4 +62,14 @@ describe('POST /webhooks/:channel (ruteo por conexión)', () => {
     await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });
     expect(await db.select().from(messages)).toHaveLength(1);
   });
+
+  it('dos webhooks concurrentes del mismo número = una sola conversación', async () => {
+    await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa(), isActive: true, flowId: null });
+    const p1 = app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });
+    const p2 = app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: waFixture });
+    await Promise.all([p1, p2]);
+    expect(await db.select().from(conversations)).toHaveLength(1);
+    expect(await db.select().from(channelIdentities)).toHaveLength(1);
+    expect(await db.select().from(messages)).toHaveLength(1);
+  });
 });

@@ -86,6 +86,7 @@ export async function webhookRoutes(app: FastifyInstance) {
       const conn = found?.isActive ? found : undefined;
       const creds = conn ? (await getCredsByConnection(conn.id) as { appSecret?: string } | null) : null;
       const secret = creds?.appSecret ?? config.metaAppSecret;
+      if (!secret) return reply.code(401).send({ error: 'firma inválida' });
       const ok = verifyMetaSignature(req.rawBody ?? Buffer.alloc(0), req.headers['x-hub-signature-256'] as string | undefined, secret);
       if (!ok) return reply.code(401).send({ error: 'firma inválida' });
     }
