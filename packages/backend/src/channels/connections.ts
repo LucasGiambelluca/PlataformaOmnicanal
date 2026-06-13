@@ -1,54 +1,81 @@
 import { eq } from 'drizzle-orm';
-import { CHANNELS, type Channel, type ChannelCreds, type ConnectionStatus } from '@pys/shared';
+import type { Channel, Provider, ChannelCreds, WhatsappCreds, MetaCreds, TiktokCreds, ConnectionStatus } from '@pys/shared';
 import { db } from '../db/client.js';
 import { channelConnections } from '../db/schema.js';
 import { encryptJson, decryptJson } from '../core/crypto.js';
 
-async function row(channel: Channel) {
-  return (await db.select().from(channelConnections).where(eq(channelConnections.channel, channel)))[0];
+type Row = typeof channelConnections.$inferSelect;
+
+export function deriveIdentityKey(channel: Channel, provider: Provider, creds: ChannelCreds): string {
+  if (channel === 'whatsapp' && provider === 'cloud_api') return (creds as WhatsappCreds).phoneNumberId;
+  if (channel === 'instagram' || channel === 'messenger') return (creds as MetaCreds).pageId;
+  if (channel === 'tiktok') return (creds as TiktokCreds).appKey;
+  throw new Error(`No se puede derivar identityKey para ${channel}/${provider} (¿Evolution? va en B2)`);
 }
 
-export async function getCreds(channel: Channel): Promise<ChannelCreds | null> {
-  const r = await row(channel);
+function toStatus(r: Row): ConnectionStatus {
+  return {
+    id: r.id, channel: r.channel, provider: r.provider, label: r.label, identityKey: r.identityKey,
+    isActive: r.isActive, flowId: r.flowId,
+    lastTestAt: r.lastTestAt?.toISOString() ?? null, lastTestOk: r.lastTestOk ?? null, lastTestError: r.lastTestError ?? null,
+  };
+}
+
+export async function listConnections(): Promise<ConnectionStatus[]> {
+  return (await db.select().from(channelConnections)).map(toStatus);
+}
+
+export async function getConnectionById(id: string): Promise<Row | undefined> {
+  return (await db.select().from(channelConnections).where(eq(channelConnections.id, id)))[0];
+}
+
+export async function getConnectionByIdentityKey(key: string): Promise<Row | undefined> {
+  return (await db.select().from(channelConnections).where(eq(channelConnections.identityKey, key)))[0];
+}
+
+export async function getCredsByConnection(id: string): Promise<ChannelCreds | null> {
+  const r = await getConnectionById(id);
   if (!r) return null;
-  try { return decryptJson(r.credentialsEnc) as ChannelCreds; }
-  catch { return null; }
+  try { return decryptJson(r.credentialsEnc) as ChannelCreds; } catch { return null; }
 }
 
-export async function getActiveCreds(channel: Channel): Promise<ChannelCreds | null> {
-  const r = await row(channel);
-  if (!r || !r.isActive) return null;
-  try { return decryptJson(r.credentialsEnc) as ChannelCreds; }
-  catch { return null; }
+export async function findByVerifyToken(channel: Channel, token: string): Promise<Row | undefined> {
+  const rows = await db.select().from(channelConnections).where(eq(channelConnections.channel, channel));
+  for (const r of rows) {
+    try { if ((decryptJson(r.credentialsEnc) as { verifyToken?: string }).verifyToken === token) return r; } catch { /* ignora filas corruptas */ }
+  }
+  return undefined;
 }
 
-export async function saveConnection(channel: Channel, creds: ChannelCreds, isActive: boolean): Promise<void> {
-  const credentialsEnc = encryptJson(creds);
-  await db.insert(channelConnections).values({ channel, credentialsEnc, isActive })
-    .onConflictDoUpdate({ target: channelConnections.channel, set: { credentialsEnc, isActive, updatedAt: new Date() } });
+export async function createConnection(input: { channel: Channel; provider: Provider; label: string; creds: ChannelCreds; isActive: boolean; flowId: string | null }): Promise<Row> {
+  const identityKey = deriveIdentityKey(input.channel, input.provider, input.creds);
+  const credentialsEnc = encryptJson(input.creds);
+  const [row] = await db.insert(channelConnections).values({
+    channel: input.channel, provider: input.provider, label: input.label,
+    identityKey, credentialsEnc, isActive: input.isActive, flowId: input.flowId,
+  }).returning();
+  return row!;
 }
 
-export async function recordTest(channel: Channel, ok: boolean, error: string | null): Promise<void> {
-  await db.update(channelConnections).set({ lastTestAt: new Date(), lastTestOk: ok, lastTestError: error })
-    .where(eq(channelConnections.channel, channel));
+export async function updateConnection(id: string, patch: { label?: string; isActive?: boolean; flowId?: string | null; creds?: ChannelCreds }): Promise<Row | undefined> {
+  const existing = await getConnectionById(id);
+  if (!existing) return undefined;
+  const set: Partial<typeof channelConnections.$inferInsert> = { updatedAt: new Date() };
+  if (patch.label !== undefined) set.label = patch.label;
+  if (patch.isActive !== undefined) set.isActive = patch.isActive;
+  if (patch.flowId !== undefined) set.flowId = patch.flowId;
+  if (patch.creds !== undefined) {
+    set.credentialsEnc = encryptJson(patch.creds);
+    set.identityKey = deriveIdentityKey(existing.channel, existing.provider, patch.creds);
+  }
+  const [row] = await db.update(channelConnections).set(set).where(eq(channelConnections.id, id)).returning();
+  return row;
 }
 
-export async function removeConnection(channel: Channel): Promise<void> {
-  await db.delete(channelConnections).where(eq(channelConnections.channel, channel));
+export async function recordTest(id: string, ok: boolean, error: string | null): Promise<void> {
+  await db.update(channelConnections).set({ lastTestAt: new Date(), lastTestOk: ok, lastTestError: error }).where(eq(channelConnections.id, id));
 }
 
-export async function listStatus(): Promise<ConnectionStatus[]> {
-  const rows = await db.select().from(channelConnections);
-  const byChannel = new Map(rows.map((r) => [r.channel, r]));
-  return CHANNELS.map((channel) => {
-    const r = byChannel.get(channel);
-    return {
-      channel,
-      configured: !!r,
-      isActive: r?.isActive ?? false,
-      lastTestAt: r?.lastTestAt?.toISOString() ?? null,
-      lastTestOk: r?.lastTestOk ?? null,
-      lastTestError: r?.lastTestError ?? null,
-    };
-  });
+export async function removeConnection(id: string): Promise<void> {
+  await db.delete(channelConnections).where(eq(channelConnections.id, id));
 }

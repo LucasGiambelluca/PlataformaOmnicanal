@@ -1,50 +1,69 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
-import { getCreds, getActiveCreds, saveConnection, listStatus, removeConnection, recordTest } from '../src/channels/connections.js';
-import { db } from '../src/db/client.js';
-import { channelConnections } from '../src/db/schema.js';
-import { eq } from 'drizzle-orm';
+import {
+  createConnection, updateConnection, listConnections, removeConnection, recordTest,
+  getConnectionById, getCredsByConnection, getConnectionByIdentityKey, deriveIdentityKey, findByVerifyToken,
+} from '../src/channels/connections.js';
 import { resetDb, closeDb } from './helpers/db.js';
 import type { WhatsappCreds } from '@pys/shared';
 
-const wa: WhatsappCreds = { phoneNumberId: '123', accessToken: 'SECRET_XYZ_9999', verifyToken: 'vt', appSecret: 'as' };
+const wa = (over: Partial<WhatsappCreds> = {}): WhatsappCreds => ({ phoneNumberId: '111', accessToken: 'SECRET_XYZ_9999', verifyToken: 'vt', appSecret: 'as', ...over });
 
 beforeEach(async () => { await resetDb(); });
 afterAll(async () => { await closeDb(); });
 
-describe('connections service', () => {
-  it('saveConnection cifra (no guarda texto plano) y getCreds descifra', async () => {
-    await saveConnection('whatsapp', wa, true);
-    const [row] = await db.select().from(channelConnections).where(eq(channelConnections.channel, 'whatsapp'));
-    expect(row!.credentialsEnc).not.toContain('SECRET_XYZ_9999');
-    expect(await getCreds('whatsapp')).toEqual(wa);
+describe('connections service (multi-conexión)', () => {
+  it('createConnection deriva identityKey, cifra y lista sin secretos', async () => {
+    const c = await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'Previsionales', creds: wa(), isActive: true, flowId: null });
+    expect(c.identityKey).toBe('111');
+    expect(c.credentialsEnc).not.toContain('SECRET_XYZ_9999');
+    const list = await listConnections();
+    expect(list).toHaveLength(1);
+    expect(JSON.stringify(list)).not.toContain('SECRET_XYZ_9999');
+    expect(list[0]!.label).toBe('Previsionales');
   });
-  it('upsert: una sola fila por canal', async () => {
-    await saveConnection('whatsapp', wa, false);
-    await saveConnection('whatsapp', { ...wa, accessToken: 'tok2' }, true);
-    const rows = await db.select().from(channelConnections).where(eq(channelConnections.channel, 'whatsapp'));
-    expect(rows.length).toBe(1);
-    expect((await getCreds('whatsapp') as WhatsappCreds).accessToken).toBe('tok2');
+
+  it('N conexiones del mismo canal con distinto identityKey', async () => {
+    await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa({ phoneNumberId: '111' }), isActive: true, flowId: null });
+    await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'B', creds: wa({ phoneNumberId: '222' }), isActive: true, flowId: null });
+    expect(await listConnections()).toHaveLength(2);
   });
-  it('getActiveCreds null si inactiva', async () => {
-    await saveConnection('whatsapp', wa, false);
-    expect(await getActiveCreds('whatsapp')).toBe(null);
-    await saveConnection('whatsapp', wa, true);
-    expect(await getActiveCreds('whatsapp')).toEqual(wa);
+
+  it('identityKey duplicado falla (unique)', async () => {
+    await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa({ phoneNumberId: '111' }), isActive: true, flowId: null });
+    await expect(createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'B', creds: wa({ phoneNumberId: '111' }), isActive: true, flowId: null })).rejects.toThrow();
   });
-  it('listStatus enmascara (sin secretos) y cubre los 4 canales', async () => {
-    await saveConnection('whatsapp', wa, true);
-    const st = await listStatus();
-    expect(st.length).toBe(4);
-    const waSt = st.find((s) => s.channel === 'whatsapp')!;
-    expect(waSt.configured).toBe(true);
-    // verifica que no se filtren secretos (accessToken, appSecret, etc.)
-    expect(JSON.stringify(st)).not.toContain('SECRET_XYZ_9999');
+
+  it('getConnectionByIdentityKey + getCredsByConnection', async () => {
+    const c = await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa({ phoneNumberId: '111', accessToken: 'tok' }), isActive: true, flowId: null });
+    const byKey = await getConnectionByIdentityKey('111');
+    expect(byKey!.id).toBe(c.id);
+    expect((await getCredsByConnection(c.id) as WhatsappCreds).accessToken).toBe('tok');
   });
-  it('recordTest persiste resultado; removeConnection borra', async () => {
-    await saveConnection('whatsapp', wa, true);
-    await recordTest('whatsapp', false, 'boom');
-    expect((await listStatus()).find((s) => s.channel === 'whatsapp')!.lastTestError).toBe('boom');
-    await removeConnection('whatsapp');
-    expect(await getCreds('whatsapp')).toBe(null);
+
+  it('updateConnection re-deriva identityKey al cambiar creds y persiste flowId', async () => {
+    const c = await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa({ phoneNumberId: '111' }), isActive: false, flowId: null });
+    await updateConnection(c.id, { creds: wa({ phoneNumberId: '999' }), isActive: true });
+    expect((await getConnectionById(c.id))!.identityKey).toBe('999');
+    await updateConnection(c.id, { flowId: null, label: 'A2' });
+    expect((await getConnectionById(c.id))!.label).toBe('A2');
+  });
+
+  it('findByVerifyToken matchea por token descifrado del canal', async () => {
+    await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa({ verifyToken: 'mi-token' }), isActive: true, flowId: null });
+    expect((await findByVerifyToken('whatsapp', 'mi-token'))).toBeTruthy();
+    expect((await findByVerifyToken('whatsapp', 'otro'))).toBeUndefined();
+  });
+
+  it('recordTest persiste y removeConnection borra', async () => {
+    const c = await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa(), isActive: true, flowId: null });
+    await recordTest(c.id, false, 'boom');
+    expect((await listConnections())[0]!.lastTestError).toBe('boom');
+    await removeConnection(c.id);
+    expect(await listConnections()).toHaveLength(0);
+  });
+
+  it('deriveIdentityKey por canal/provider', () => {
+    expect(deriveIdentityKey('whatsapp', 'cloud_api', wa({ phoneNumberId: 'p' }))).toBe('p');
+    expect(deriveIdentityKey('messenger', 'meta', { pageAccessToken: 't', pageId: 'PG', verifyToken: 'v', appSecret: 's' })).toBe('PG');
   });
 });
