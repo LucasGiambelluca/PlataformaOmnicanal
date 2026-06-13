@@ -33,3 +33,6 @@ export type MsgStatus = (typeof MSG_STATUS)[number];
 
 export const HANDOFF_ACTION = ['take', 'release', 'close', 'reassign'] as const;
 export type HandoffAction = (typeof HANDOFF_ACTION)[number];
+
+export const PROVIDERS = ['cloud_api', 'evolution', 'meta', 'tiktok'] as const;
+export type Provider = (typeof PROVIDERS)[number];
