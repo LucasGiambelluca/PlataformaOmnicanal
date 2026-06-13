@@ -2,6 +2,7 @@ import type { Channel, MsgType, ChannelCreds } from '@pys/shared';
 
 export interface NormalizedInbound {
   channel: Channel;
+  recipientKey: string;
   externalUserId: string;
   handle: string | null;
   providerMessageId: string;
@@ -17,5 +18,6 @@ export interface ChannelAdapter {
   channel: Channel;
   verify(query: Record<string, string | undefined>): { ok: boolean; challenge?: string };
   parseWebhook(req: WebhookReq): NormalizedInbound[];
+  recipientKeys(req: WebhookReq): string[];
   send(msg: OutboundMessage, creds?: ChannelCreds): Promise<SendResult>;
 }
