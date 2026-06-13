@@ -14,7 +14,7 @@ export async function scheduleFlush(convId: string): Promise<void> {
   await ingestQueue.add('flush', { convId }, { jobId, delay: config.ingestDebounceMs, removeOnComplete: true, removeOnFail: true });
 }
 
-export async function enqueueOutbound(data: { messageId: string; channel: string; externalUserId: string; text: string }): Promise<void> {
+export async function enqueueOutbound(data: { messageId: string; connectionId: string | null; channel: string; externalUserId: string; text: string }): Promise<void> {
   await outboundQueue.add('send', data, { attempts: 3, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true, removeOnFail: false });
 }
 
