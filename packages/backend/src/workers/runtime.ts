@@ -39,7 +39,7 @@ export async function runOutbound(data: OutboundJob): Promise<void> {
 
   let provider: Provider = channel === 'whatsapp' ? 'cloud_api' : channel === 'tiktok' ? 'tiktok' : 'meta';
   let creds = undefined;
-  if (connectionId) {
+  if (!config.channelsSim && connectionId) {
     const conn = await getConnectionById(connectionId);
     if (conn && conn.isActive) {
       provider = conn.provider;

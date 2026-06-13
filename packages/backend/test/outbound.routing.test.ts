@@ -3,6 +3,7 @@ import { resetDb, closeDb } from './helpers/db.js';
 import { db } from '../src/db/client.js';
 import { messages, conversations, contacts, channelIdentities } from '../src/db/schema.js';
 import { createConnection } from '../src/channels/connections.js';
+import { config } from '../src/core/config.js';
 import type { WhatsappCreds } from '@pys/shared';
 
 const wa = (over: Partial<WhatsappCreds> = {}): WhatsappCreds => ({ phoneNumberId: 'P1', accessToken: 'tok-de-la-conn', verifyToken: 'v', appSecret: 's', ...over });
@@ -30,12 +31,35 @@ describe('outbound resuelve creds por conexión', () => {
     const [conv] = await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, connectionId: conn.id, channel: 'whatsapp', status: 'bot', state: 'nuevo' }).returning();
     const [m] = await db.insert(messages).values({ conversationId: conv!.id, direction: 'outbound_bot', type: 'text', body: 'hola', status: 'sent' }).returning();
 
-    const { runOutbound } = await import('../src/workers/runtime.js');
-    await runOutbound({ messageId: m!.id, connectionId: conn.id, channel: 'whatsapp', externalUserId: '549110001', text: 'hola' });
+    const prevSim = config.channelsSim;
+    (config as { channelsSim: boolean }).channelsSim = false;
+    try {
+      const { runOutbound } = await import('../src/workers/runtime.js');
+      await runOutbound({ messageId: m!.id, connectionId: conn.id, channel: 'whatsapp', externalUserId: '549110001', text: 'hola' });
+      expect((received as WhatsappCreds).accessToken).toBe('tok-de-la-conn');
+      const { eq } = await import('drizzle-orm');
+      const [upd] = await db.select().from(messages).where(eq(messages.id, m!.id));
+      expect(upd!.status).toBe('delivered');
+    } finally {
+      (config as { channelsSim: boolean }).channelsSim = prevSim;
+    }
+  });
 
-    expect((received as WhatsappCreds).accessToken).toBe('tok-de-la-conn');
-    const { eq } = await import('drizzle-orm');
-    const [upd] = await db.select().from(messages).where(eq(messages.id, m!.id));
-    expect(upd!.status).toBe('delivered');
+  it('config.channelsSim=true fuerza SIM aunque la conexión esté activa', async () => {
+    const conn = await createConnection({ channel: 'whatsapp', provider: 'cloud_api', label: 'A', creds: wa(), isActive: true, flowId: null });
+    const [c] = await db.insert(contacts).values({ displayName: 'X' }).returning();
+    const [ci] = await db.insert(channelIdentities).values({ contactId: c!.id, channel: 'whatsapp', externalId: '549110002' }).returning();
+    const [conv] = await db.insert(conversations).values({ contactId: c!.id, channelIdentityId: ci!.id, connectionId: conn.id, channel: 'whatsapp', status: 'bot', state: 'nuevo' }).returning();
+    const [m] = await db.insert(messages).values({ conversationId: conv!.id, direction: 'outbound_bot', type: 'text', body: 'hola', status: 'sent' }).returning();
+
+    const prevSim = config.channelsSim;
+    (config as { channelsSim: boolean }).channelsSim = true;
+    try {
+      const { runOutbound } = await import('../src/workers/runtime.js');
+      await runOutbound({ messageId: m!.id, connectionId: conn.id, channel: 'whatsapp', externalUserId: '549110002', text: 'hola' });
+      expect(received).toBeUndefined(); // adapter recibió creds undefined → SIM
+    } finally {
+      (config as { channelsSim: boolean }).channelsSim = prevSim;
+    }
   });
 });
