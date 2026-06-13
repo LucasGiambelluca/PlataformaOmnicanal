@@ -1,0 +1,14 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [{
+    "id": "WABA_ID",
+    "changes": [{
+      "field": "messages",
+      "value": {
+        "metadata": { "display_phone_number": "549110000002", "phone_number_id": "PNID_2" },
+        "contacts": [{ "profile": { "name": "María González" }, "wa_id": "5491150000001" }],
+        "messages": [{ "from": "5491150000001", "id": "wamid.NUM2", "timestamp": "1780000100", "type": "text", "text": { "body": "Escribo al segundo número" } }]
+      }
+    }]
+  }]
+}
